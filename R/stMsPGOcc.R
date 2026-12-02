@@ -286,6 +286,7 @@ stMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
   }
   # Number of latent factors
   q <- n.factors
+  .validateFactorCount(q, N)
   # Number of occupancy parameters 
   p.occ <- ncol(X)
   # Number of occupancy random effect parameters
@@ -381,6 +382,7 @@ stMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     priors <- list()
   }
   names(priors) <- tolower(names(priors))
+  var.lambda <- .factorLoadingVariance(priors)
 
   # beta.comm -----------------------
   if ("beta.comm.normal" %in% names(priors)) {
@@ -956,26 +958,11 @@ stMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
   #        factor, then species within factor. 
   if ("lambda" %in% names(inits)) {
     lambda.inits <- inits[["lambda"]]
-    if (!is.matrix(lambda.inits)) {
-      stop(paste("error: initial values for lambda must be a matrix with dimensions ",
-		 N, " x ", q, sep = ""))
-    }
-    if (nrow(lambda.inits) != N | ncol(lambda.inits) != q) {
-      stop(paste("error: initial values for lambda must be a matrix with dimensions ",
-		 N, " x ", q, sep = ""))
-    }
-    if (!all.equal(diag(lambda.inits), rep(1, q))) {
-      stop("error: diagonal of inits$lambda matrix must be all 1s")
-    }
-    if (sum(lambda.inits[upper.tri(lambda.inits)]) != 0) {
-      stop("error: upper triangle of inits$lambda must be all 0s")
-    }
+    .validateFactorLoadings(lambda.inits, N, q, "inits$lambda")
   } else {
-    lambda.inits <- matrix(0, N, q)
-    diag(lambda.inits) <- 1
-    lambda.inits[lower.tri(lambda.inits)] <- 0
+    lambda.inits <- .initialFactorLoadings(N, q, var.lambda)
     if (verbose) {
-      message("lambda is not specified in initial values.\nSetting initial values of the lower triangle to 0\n")
+      message("lambda is not specified in initial values.\nDrawing initial loadings from their specified priors.\n")
     }
     # lambda.inits are organized by factor, then by species. This is necessary for working
     # with dgemv.  
@@ -1340,9 +1327,7 @@ stMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
         alpha.inits <- matrix(rnorm(N * p.det, alpha.comm.inits, 
               		      sqrt(tau.sq.alpha.inits)), N, p.det)
         alpha.inits <- c(alpha.inits)
-        lambda.inits <- matrix(0, N, q)
-        diag(lambda.inits) <- 1
-        lambda.inits[lower.tri(lambda.inits)] <- rnorm(sum(lower.tri(lambda.inits)))
+        lambda.inits <- .initialFactorLoadings(N, q, var.lambda)
         lambda.inits <- c(lambda.inits)
         phi.inits <- runif(q, phi.a, phi.b)
         if (cov.model == 'matern') {
@@ -1388,7 +1373,7 @@ stMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
                             sigma.sq.p.a, sigma.sq.p.b, 
                             tuning.c, cov.model.indx, n.batch, 
                             batch.length, accept.rate, n.omp.threads, verbose, n.report, 
-                            samples.info, chain.info, ar1.vals, grid.index.c)
+                            samples.info, chain.info, ar1.vals, grid.index.c, var.lambda)
       chain.info[1] <- chain.info[1] + 1
     }
     # Calculate R-Hat ---------------
@@ -1427,7 +1412,7 @@ stMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       }
       lambda.mat <- matrix(lambda.inits, N, q)
       out$rhat$lambda.lower.tri <- as.vector(gelman.diag(mcmc.list(lapply(out.tmp, function(a) 
-        					       mcmc(t(a$lambda.samples[c(lower.tri(lambda.mat)), ])))), 
+                                                       mcmc(t(a$lambda.samples[c(lower.tri(lambda.mat, diag = TRUE)), , drop = FALSE])))),
         					       autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
       if (p.det.re > 0) {
         out$rhat$sigma.sq.p <- as.vector(gelman.diag(mcmc.list(lapply(out.tmp, function(a) 
@@ -1588,6 +1573,8 @@ stMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     out$cov.model.indx <- cov.model.indx
     out$n.neighbors <- n.neighbors
     out$q <- q
+    out$factor.loadings <- "positive-diagonal"
+    out$lambda.var <- var.lambda
     out$n.post <- n.post.samples
     out$n.thin <- n.thin
     out$n.burn <- n.burn

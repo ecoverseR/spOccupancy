@@ -55,7 +55,7 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
   (the default), starting values are varied randomly across chains.}
 
 \item{priors}{a list with each tag corresponding to a parameter name. 
-  Valid tags are \code{beta.comm.normal}, \code{alpha.comm.normal}, 
+  Valid tags are \code{lambda.var}, \code{beta.comm.normal}, \code{alpha.comm.normal},
   \code{tau.sq.beta.ig}, \code{tau.sq.alpha.ig}, \code{sigma.sq.psi.ig}, and 
   \code{sigma.sq.p.ig}. Community-level occurrence 
   (\code{beta.comm}) and detection (\code{alpha.comm}) regression coefficients 
@@ -74,11 +74,24 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
   as vectors of length equal to the number of coefficients to be estimated 
   or a single value if all parameters are assigned the same prior. 
   If not specified, prior shape and scale parameters are set to 0.1. The 
-  factor model fits \code{n.factors} independent latent factors. The priors for the 
-  factor loadings matrix \code{lambda} are fixed following standard approaches to 
-  ensure parameter identifiability. The upper triangular elements of the \code{N x n.factors} 
-  matrix are fixed at 0 and the diagonal elements are fixed at 1. The lower 
-  triangular elements are assigned a standard normal prior (i.e., mean 0 and variance 1). 
+  factor model fits \code{n.factors} independent latent factors. Factor variances are fixed at 1. The upper triangular elements of each \code{N x n.factors}
+  loading matrix \code{lambda} are fixed at 0. Diagonal loadings are estimated
+  and constrained to be strictly positive. Specify \code{priors$lambda.var} as
+  a positive finite numeric scalar. The default is 1.
+  Each strictly lower triangular loading has a centered normal prior with
+  this variance, and each diagonal has the corresponding normal prior
+  restricted to \eqn{(0, \infty)}. Thus \code{lambda.var} is the underlying
+  normal variance, not the variance of the half-normal distribution; the latter
+  is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}. A scalar is used for every loading matrix.
+  Loadings determine the factor contribution amplitudes.
+  Initial diagonal values may be any finite positive values, including 1.
+  If \code{inits$lambda} is omitted, initial loadings are drawn from their
+  specified priors. Use an \code{N x n.factors} matrix for loading starts.
+  With \code{inits$fix = TRUE}, chains use the same initial values; this does
+  not fix parameters during sampling. No loading proposal tuning is needed
+  because loadings use Gaussian Gibbs updates followed by joint sign orientation.
+  The first \code{n.factors} species define the triangular constraints, so
+  their order is part of the model specification.
   \code{sigma.sq.psi} and \code{sigma.sq.p} are the random 
   effect variances for any occurrence or
   detection random effects, respectively, and are assumed to follow an inverse
@@ -196,6 +209,9 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
   \item{alpha.samples}{a \code{coda} object of posterior samples
     for the species level detection regression coefficients.}
 
+  \item{factor.loadings}{the loading parameterization, \code{"positive-diagonal"}
+    for factor models. Fits from the former fixed-diagonal model must be refitted.}
+  \item{lambda.var}{the underlying normal prior variance used for each loading matrix.}
   \item{lambda.samples}{a \code{coda} object of posterior samples
     for the latent factor loadings.}
 

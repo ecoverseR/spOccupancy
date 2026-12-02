@@ -11,7 +11,7 @@ simTMsOcc(J.x, J.y, n.time, n.rep, N, beta, alpha, sp.only = 0,
 	  trend = TRUE, psi.RE = list(), p.RE = list(), 
           sp = FALSE, svc.cols = 1, cov.model, 
 	  sigma.sq, phi, nu, ar1 = FALSE, rho, sigma.sq.t, 
-	  factor.model = FALSE, n.factors, range.probs, grid, ...)
+	  factor.model = FALSE, n.factors, range.probs, grid, lambda.var = 1, ...)
 }
 
 \arguments{
@@ -59,7 +59,13 @@ simTMsOcc(J.x, J.y, n.time, n.rep, N, beta, alpha, sp.only = 0,
 
 \item{sigma.sq.t}{a vector of \code{N} values indicating the AR(1) temporal variance parameter for each species. Ignored when \code{ar1 = FALSE}.}
 
-\item{factor.model}{a logical value indicating whether to simulate data following a factor modeling approach that explicitly incoporates species correlations. If \code{sp = TRUE}, the latent factors are simulated from independent spatial processes. If \code{sp = FALSE}, the latent factors are simulated from standard normal distributions.}
+\item{factor.model}{a logical value indicating whether to simulate data following a factor modeling approach that explicitly incoporates species correlations. If \code{sp = TRUE}, the latent factors are simulated from independent spatial processes. If \code{sp = FALSE}, the latent factors are simulated from standard normal distributions. For factor models, factors have unit variance and each loading matrix has
+zeros above the diagonal, independent centered normal entries below it, and
+independent half-normal diagonal entries with scale \code{sqrt(lambda.var)}.}
+
+\item{lambda.var}{a positive finite scalar or vector of length \code{length(svc.cols)}
+with the underlying normal variance for each loading matrix. A scalar is used
+for every matrix. Used only when \code{factor.model = TRUE}; default 1.}
 
 \item{n.factors}{a single numeric value specifying the number of latent factors to use to simulate the data if \code{factor.model = TRUE}.}
 

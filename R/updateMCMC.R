@@ -24,6 +24,12 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
   if (!class(object) %in% c('sfJSDM', 'msAbund', 'lfJSDM')) {
     stop("updateMCMC() is currently only implemented for sfJSDM, lfJSDM, msAbund model types.")
   }
+  # Continuing a chain requires the same model, including its loading prior.
+  if (class(object) %in% c("lfJSDM", "sfJSDM") && object$q > 0 &&
+      !isTRUE(object$shared.spatial) &&
+      !identical(object$factor.loadings, "positive-diagonal")) {
+    stop("This fit uses the old fixed-diagonal factor model. Refit with positive diagonal loadings before using updateMCMC().")
+  }
   if (missing(n.batch)) {
     # if (class(object) %in% c('spPGOcc', 'spMsPGOcc', 'spIntPGOcc', 
     #                          'sfMsPGOcc', 'sfJSDM', 'tPGOcc', 'stPGOcc', 
@@ -621,7 +627,7 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
       rhat.new$theta <- gelman.diag(mcmc.list(lapply(theta.samples.new, function(a) 
       					      mcmc(a))), autoburnin = FALSE, multivariate = FALSE)$psrf[, 2]
       rhat.new$lambda.lower.tri <- as.vector(gelman.diag(mcmc.list(lapply(lambda.samples.new, function(a) 
-        					       mcmc(a[, c(lower.tri(inits$lambda))]))), 
+                                                       mcmc(a[, c(lower.tri(inits$lambda, diag = TRUE))]))),
         					       autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
       if (object$psiRE) {
         rhat.new$sigma.sq.psi <- as.vector(gelman.diag(mcmc.list(lapply(sigma.sq.psi.samples.new, function(a) 
@@ -788,7 +794,7 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
       					         mcmc(a))), autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
       if (q > 0) {
         rhat.new$lambda.lower.tri <- as.vector(gelman.diag(mcmc.list(lapply(lambda.samples.new, function(a) 
-          					       mcmc(a[, c(lower.tri(inits$lambda))]))), 
+                                                       mcmc(a[, c(lower.tri(inits$lambda, diag = TRUE))]))),
           					       autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
       }
       if (object$psiRE) {

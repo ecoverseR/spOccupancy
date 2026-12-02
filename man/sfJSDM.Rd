@@ -16,7 +16,8 @@ sfJSDM(formula, data, inits, priors, tuning,
        n.chains = 1, k.fold, 
        k.fold.threads = 1, k.fold.seed = 100, 
        k.fold.only = FALSE, monitors, keep.only.mean.95, 
-       shared.spatial = FALSE, ...)
+       shared.spatial = FALSE,
+       init.method = c("data", "random"), init.control = list(), ...)
 }
 
 \arguments{
@@ -55,17 +56,46 @@ sfJSDM(formula, data, inits, priors, tuning,
 
   \item{inits}{a list with each tag corresponding to a parameter name.
     Valid tags are \code{beta.comm}, \code{beta},  \code{tau.sq.beta}, 
-    \code{phi}, \code{lambda}, \code{sigma.sq.psi}, and \code{nu}. 
+    \code{phi}, \code{lambda}, \code{w}, \code{beta.star},
+    \code{sigma.sq.psi}, and \code{nu}.
     \code{nu} is only specified if \code{cov.model = "matern"}. 
     \code{sigma.sq.psi} is only specified if
     random intercepts are included in \code{formula}. The value portion of each tag is 
     the parameter's initial value. See \code{priors} description for definition
     of each parameter name. Additionally, the tag \code{fix} can be set to \code{TRUE} 
     to fix the starting values across all chains. If \code{fix} is not specified
-    (the default), starting values are varied randomly across chains.}
+    (the default), automatically generated factor starts are perturbed across
+    chains and omitted spatial parameters are drawn from their priors.
+    Explicitly supplied starts are preserved in every chain.
+    \code{w} is a finite \code{n.factors x nrow(data$coords)} matrix in
+    the original coordinate-row order.}
+
+  \item{init.method}{initialization method for omitted factor loading and
+    score values. The default, \code{"data"}, fits regularized logistic
+    pilots, forms
+    working residuals, and uses an SVD followed by a triangular rotation and
+    positive sign orientation to construct paired starts. Omitted regression,
+    community and ordinary random-effect starts are also filled
+    from the pilot. Supplied entries always take precedence. If both
+    \code{lambda} and \code{w} are supplied, the pilot is skipped. If only one
+    is supplied, the other is estimated against the pilot residual surface.
+    \code{"random"} uses prior loading draws and zero omitted scores.
+    Spatial decay and smoothness starts retain their specified values or
+    prior draws. The method does not change the model priors or Gibbs updates.
+    \code{shared.spatial = TRUE} in \code{sfJSDM} retains its usual starts.}
+
+  \item{init.control}{named list controlling the data-based pilot:
+    \code{jitter} (default 0.05) is the normal perturbation standard deviation
+    for automatic free loadings and scores, with log-scale perturbations
+    for diagonal loadings; \code{ridge} (0.1) and \code{group.ridge} (1) are
+    positive pilot precision penalties for fixed coefficients and random
+    intercept levels; \code{em.iterations} (30) and \code{irls.iterations}
+    (40) are positive integer iteration limits. Use \code{jitter = 0} for
+    an unperturbed factor pair. These are initialization controls, not priors.
+    Unknown entries are rejected. See the \href{https://www.doserlab.com/files/spoccupancy-web/articles/factorInitialization.html}{factor initialization article}.}
 
   \item{priors}{a list with each tag corresponding to a parameter name. 
-  Valid tags are \code{beta.comm.normal}, \code{tau.sq.beta.ig}, \code{phi.unif}, 
+  Valid tags are \code{lambda.var}, \code{beta.comm.normal}, \code{tau.sq.beta.ig}, \code{phi.unif},
   \code{nu.unif}, and \code{sigma.sq.psi.ig}. Community-level occurrence 
   (\code{beta.comm}) regression coefficients are assumed to follow a 
   normal distribution. The hyperparameters of the normal distribution
@@ -95,12 +125,27 @@ sfJSDM(formula, data, inits, priors, tuning,
   The hyperparameters of the Uniform are passed as a list with two elements, 
   with both elements being vectors of length \code{n.factors} corresponding to the lower and 
   upper support, respectively, or as a single value if the same value is assigned
-  for all factors. The priors for the factor loadings matrix \code{lambda} are fixed
-  following the standard spatial factor model to ensure parameter 
-  identifiability (Christensen and Amemlya 2002). The
-  upper triangular elements of the \code{N x n.factors} matrix are fixed at 0 and the 
-  diagonal elements are fixed at 1. The lower triangular elements are assigned a 
-  standard normal prior (i.e., mean 0 and variance 1).
+  for all factors. Factor variances are fixed at 1 (the parent-GP variance for spatial
+  factors). The upper triangular elements of each \code{N x n.factors}
+  loading matrix \code{lambda} are fixed at 0. Diagonal loadings are estimated
+  and constrained to be strictly positive. Specify \code{priors$lambda.var} as
+  a positive finite numeric scalar. The default is 1.
+  Each strictly lower triangular loading has a centered normal prior with
+  this variance, and each diagonal has the corresponding normal prior
+  restricted to \eqn{(0, \infty)}. Thus \code{lambda.var} is the underlying
+  normal variance, not the variance of the half-normal distribution; the latter
+  is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}. A scalar is used for every loading matrix.
+  \code{lambda.var} is not available when \code{shared.spatial = TRUE}.
+  Loadings determine the factor contribution amplitudes.
+  Initial diagonal values may be any finite positive values, including 1.
+  Omitted loading and score starts are constructed together when
+  \code{init.method = "data"}; \code{init.method = "random"} draws loadings
+  from their specified priors and initializes omitted scores to zero. Use an \code{N x n.factors} matrix for loading starts.
+  With \code{inits$fix = TRUE}, chains use the same initial values; this does
+  not fix parameters during sampling. No loading proposal tuning is needed
+  because loadings use Gaussian Gibbs updates followed by joint sign orientation.
+  The first \code{n.factors} species define the triangular constraints, so
+  their order is part of the model specification.
   \code{sigma.sq.psi} is the random effect variance for any random effects, and is assumed
   to follow an inverse Gamma distribution. The hyperparameters of the inverse-Gamma distribution
   are passed as a list of length two with first and second elements corresponding to the shape
@@ -171,13 +216,13 @@ sfJSDM(formula, data, inits, priors, tuning,
   \item{accept.rate}{target acceptance rate for Adaptive MCMC. Defaul is 
     0.43. See Roberts and Rosenthal (2009) for details.}
   
-  \item{n.omp.threads}{a positive integer indicating
-   the number of threads to use for SMP parallel processing within chains. The package must
-   be compiled for OpenMP support. For most Intel-based machines, we
-   recommend setting \code{n.omp.threads} up to the number of
-   hyperthreaded cores. Note, \code{n.omp.threads} > 1 might not
-   work on some systems.}
- 
+  \item{n.omp.threads}{a positive integer indicating the number of OpenMP
+   threads to use within each chain. The package must be compiled with OpenMP
+   support. The BLAS/LAPACK linked to R must support concurrent calls from
+   multiple threads; restricting BLAS to one thread does not by itself ensure
+   this. See the parallel computing details in \code{\link{spOccupancy}}.
+   Benchmark thread counts on your system; additional threads need not be faster.}
+
   \item{verbose}{if \code{TRUE}, messages about data preparation, 
     model specification, and progress of the sampler are printed to the screen. 
     Otherwise, no messages are printed.}
@@ -289,6 +334,11 @@ sfJSDM(formula, data, inits, priors, tuning,
 }
 
 \value{
+The returned \code{initialization} list records the method, controls, pilot
+elapsed seconds, rank-deficient fallback flag, automatically filled entries,
+and supplied or pilot-generated first-chain input starts (in the original
+coordinate order). Separately drawn prior starts are not included in this list.
+
   An object of class \code{sfJSDM} that is a list comprised of: 
 
   \item{beta.comm.samples}{a \code{coda} object of posterior samples
@@ -303,6 +353,10 @@ sfJSDM(formula, data, inits, priors, tuning,
   \item{theta.samples}{a \code{coda} object of posterior samples
     for the species level correlation parameters.}
 
+  \item{factor.loadings}{the loading parameterization, \code{"positive-diagonal"}
+    for factor models, or \code{"shared"} when \code{shared.spatial = TRUE}.
+    Fits from the former fixed-diagonal factor model must be refitted.}
+  \item{lambda.var}{the underlying normal prior variance used for each loading matrix.}
   \item{lambda.samples}{a \code{coda} object of posterior samples
     for the latent spatial factor loadings.}
 

@@ -1,7 +1,7 @@
 ---
 title: "Spatially varying coefficient models in spOccupancy"
 author: 'Jeffrey W. Doser'
-date: "2022 (last update: July 25, 2023)"
+date: "2022 (last update: November 12, 2026)"
 fontsize: 11pt
 linestretch: 1.25
 description: Learn how to fit spatially varying coefficient models to quantify spatially varying trends and species-environment relationships 
@@ -21,7 +21,8 @@ vignette: >
 ```{r, include = FALSE}
 options(rmarkdown.html_vignette.check_title = FALSE)
 knitr::opts_chunk$set(
-  comment = "", cache = TRUE
+  comment = "", cache = TRUE,
+  cache.extra = "positive-diagonal-loading-priors"
 )
 ```
 
@@ -1437,7 +1438,7 @@ where $\bm{\lambda}_{i, h}^\top$ is the $i$th row of factor loadings from the $N
 
 Analogous to the single-species case, we model the observed detection-nondetection of each species $i$ at site $j$ during replicate survey $k$, $y_{i, k}(\bm{s}_j)$ conditional on the true presence-absence of each species, $z_{i}(\bm{s}_j)$, following the single-species equations, with all parameters now varying by species. We model the species-specific detection regression coefficients ($\bm{\alpha}_i$) hierarchically, analogous to the non-spatial occupancy regression coefficients.
 
-We assume Gaussian priors for all mean parameters and inverse-Gamma priors for variance parameters. Additional restrictions on the factors loadings matrix $\bm{\Lambda}_h$ for each spatially-varying coefficient $h$ are required to ensure identifiability [@taylor2019spatial; @doser2023joint]. We fix all elements in the upper triangle to 0 and set the diagonal elements to 1. We additionally fix the spatial variance parameters $\sigma^2_h$ of each latent spatial process to 1. We assign standard Gaussian priors for the lower triangular elements in $\bm{\Lambda}$ and assign each spatial decay parameter $\phi_{r, h}$ an independent uniform prior. For full statistical details on these models, see @doser2023joint and @doser2024SVC.
+We assume Gaussian priors for all mean parameters and inverse-Gamma priors for variance parameters. Additional restrictions on the factors loadings matrix $\bm{\Lambda}_h$ for each spatially-varying coefficient $h$ are required to ensure identifiability [@taylor2019spatial; @doser2023joint]. We fix all elements in the upper triangle to 0 and estimate strictly positive diagonal elements with half-normal priors. We additionally fix the spatial variance parameters $\sigma^2_h$ of each latent spatial process to 1. We assign centered Gaussian priors with variance `priors$lambda.var` (default 1) for the strictly lower triangular elements in $\bm{\Lambda}$ and assign each spatial decay parameter $\phi_{r, h}$ an independent uniform prior. Background on these models is given in @doser2023joint and @doser2024SVC. The positive loading diagonals replace the unit-diagonal constraint used by earlier package versions, so existing factor-model fits must be refitted. The current loading update is described in the [SVC sampler vignette](mcmcSVCModels.html). Both `svcMsPGOcc()` and `svcTMsPGOcc()` accept a scalar `priors$lambda.var`, or a vector with one variance per element of `svc.cols`. For example, `priors = list(lambda.var = c(1, 4))` assigns half-normal diagonal scales 1 and 2 to two SVC loading matrices. Loading starts are a list of species-by-factor matrices with zero upper triangles and positive diagonals; omitting them draws starts from the specified priors. `inits$fix = TRUE` reuses starts across chains without fixing the sampled loadings.
 
 ## Simulating data with `simMsOcc()`
 

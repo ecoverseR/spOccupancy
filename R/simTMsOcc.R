@@ -2,7 +2,7 @@ simTMsOcc <- function(J.x, J.y, n.time, n.rep, N, beta, alpha, sp.only = 0,
 		      trend = TRUE, psi.RE = list(), 
 		      p.RE = list(), sp = FALSE, svc.cols = 1, cov.model, 
 		      sigma.sq, phi, nu, ar1 = FALSE, rho, sigma.sq.t, 
-		      factor.model = FALSE, n.factors, range.probs, grid, ...) {
+		      factor.model = FALSE, n.factors, range.probs, grid, lambda.var = 1, ...) {
 
   # Check for unused arguments ------------------------------------------
   formal.args <- names(formals(sys.function(sys.parent())))
@@ -105,6 +105,8 @@ simTMsOcc <- function(J.x, J.y, n.time, n.rep, N, beta, alpha, sp.only = 0,
     if (missing(n.factors)) {
       stop("error: n.factors must be specified when factor.model = TRUE")
     }
+    .validateFactorCount(n.factors, N)
+    var.lambda <- .factorLoadingVariance(list(lambda.var = lambda.var), length(svc.cols))
     q.p.svc <- n.factors * length(svc.cols)
     if (sp) {
       if (!missing(sigma.sq)) {
@@ -262,11 +264,7 @@ simTMsOcc <- function(J.x, J.y, n.time, n.rep, N, beta, alpha, sp.only = 0,
   for (i in 1:p.svc) {
     w.star[[i]] <- matrix(0, nrow = N, ncol = J.w)
     if (factor.model) {
-      lambda[[i]] <- matrix(rnorm(N * n.factors, 0, 1), N, n.factors) 
-      # Set diagonals to 1
-      diag(lambda[[i]]) <- 1
-      # Set upper tri to 0
-      lambda[[i]][upper.tri(lambda[[i]])] <- 0
+      lambda[[i]] <- .initialFactorLoadings(N, n.factors, var.lambda[i])
       w[[i]] <- matrix(NA, n.factors, J.w)
       if (sp) { # sfMsPGOcc
         if (cov.model == 'matern') {

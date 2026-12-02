@@ -8,9 +8,12 @@ sfJSDM <- function(formula, data, inits, priors,
                    n.thin = 1, n.chains = 1, 
                    k.fold, k.fold.threads = 1, k.fold.seed = 100, 
                    k.fold.only = FALSE, monitors, 
-                   keep.only.mean.95, shared.spatial = FALSE, ...){
+                   keep.only.mean.95, shared.spatial = FALSE,
+                   init.method = c("data", "random"), init.control = list(), ...){
 
   ptm <- proc.time()
+  init.method <- match.arg(init.method)
+  init.control <- .factorInitControl(init.control)
 
   logit <- function(theta, a = 0, b = 1) {log((theta-a)/(b-theta))}
   logit.inv <- function(z, a = 0, b = 1) {b-(b-a)/(1+exp(z))}
@@ -190,6 +193,7 @@ sfJSDM <- function(formula, data, inits, priors,
   N <- dim(y)[1]
   # Number of latent factors
   q <- n.factors
+  .validateFactorCount(q, N)
   # Number of occupancy parameters 
   p.occ <- ncol(X)
   # Number of occupancy random effect parameters
@@ -237,6 +241,7 @@ sfJSDM <- function(formula, data, inits, priors,
     priors <- list()
   }
   names(priors) <- tolower(names(priors))
+  var.lambda <- .factorLoadingVariance(priors, enabled = !shared.spatial)
 
   # Independent beta parameters -----
   if ('independent.betas' %in% names(priors)) {
@@ -458,6 +463,15 @@ sfJSDM <- function(formula, data, inits, priors,
     inits <- list()
   }
   names(inits) <- tolower(names(inits))
+  inits.user <- inits
+  init.result <- list(inits = inits, fallback = FALSE, seconds = 0)
+  if (init.method == "data" && !shared.spatial) {
+    y.init <- y.big
+    y.init[range.ind == 0] <- NA
+    init.result <- .factorDataInits(inits, y.init, X.big, q, X.re,
+      ord = ord, control = init.control, independent.betas = ind.betas)
+    inits <- init.result$inits
+  }
   # beta.comm -----------------------
   # ORDER: a p.occ vector ordered by the effects in the formula.
   if ("beta.comm" %in% names(inits)) {
@@ -551,26 +565,14 @@ sfJSDM <- function(formula, data, inits, priors,
   #        factor, then species within factor. 
   if ("lambda" %in% names(inits)) {
     lambda.inits <- inits[["lambda"]]
-    if (!is.matrix(lambda.inits)) {
-      stop(paste("error: initial values for lambda must be a matrix with dimensions ",
-		 N, " x ", q, sep = ""))
-    }
-    if (nrow(lambda.inits) != N | ncol(lambda.inits) != q) {
-      stop(paste("error: initial values for lambda must be a matrix with dimensions ",
-		 N, " x ", q, sep = ""))
-    }
-    if (!all.equal(diag(lambda.inits), rep(1, q))) {
-      stop("error: diagonal of inits$lambda matrix must be all 1s")
-    }
-    if (sum(lambda.inits[upper.tri(lambda.inits)]) != 0) {
-      stop("error: upper triangle of inits$lambda must be all 0s")
+    .validateFactorLoadings(lambda.inits, N, q, "inits$lambda")
+    if (shared.spatial && any(lambda.inits != 1)) {
+      stop("error: inits$lambda must be all 1s when shared.spatial = TRUE")
     }
   } else {
-    lambda.inits <- matrix(0, N, q)
-    diag(lambda.inits) <- 1
-    lambda.inits[lower.tri(lambda.inits)] <- 0
+    lambda.inits <- .initialFactorLoadings(N, q, var.lambda)
     if (verbose & !shared.spatial) {
-      message("lambda is not specified in initial values.\nSetting initial values of the lower triangle to 0\n")
+      message("lambda is not specified in initial values.\nDrawing initial loadings from their specified priors.\n")
     }
     # lambda.inits are organized by factor, then by species. This is necessary for working
     # with dgemv.  
@@ -671,16 +673,9 @@ sfJSDM <- function(formula, data, inits, priors,
   if (!shared.spatial) {
     if ("w" %in% names(inits)) {
       w.inits <- inits[["w"]]
-      if (!is.matrix(w.inits)) {
-        stop(paste("error: initial values for w must be a matrix with dimensions ",
-        	   q, " x ", J, sep = ""))
-      }
-      if (nrow(w.inits) != q | ncol(w.inits) != J) {
-        stop(paste("error: initial values for w must be a matrix with dimensions ",
-        	   q, " x ", J, sep = ""))
-      }
+      .validateFactorScores(w.inits, q, J)
       if (NNGP) {
-        w.inits <- w.inits[, ord]
+        w.inits <- w.inits[, ord, drop = FALSE]
       }
     } else {
       w.inits <- matrix(0, q, J)
@@ -692,6 +687,7 @@ sfJSDM <- function(formula, data, inits, priors,
     # Just set initial W values to 0. 
     w.inits <- rep(0, J)
   }
+  storage.mode(w.inits) <- "double"
   # Should initial values be fixed --
   if ("fix" %in% names(inits)) {
     fix.inits <- inits[["fix"]]
@@ -924,31 +920,44 @@ sfJSDM <- function(formula, data, inits, priors,
     out <- list()
     if (!k.fold.only) {
       for (i in 1:n.chains) {
-        # Change initial values if i > 1
+        # Only omitted starts are redrawn for subsequent chains.
         if ((i > 1) & (!fix.inits)) {
-          if (!ind.betas) {
-            beta.comm.inits <- rnorm(p.occ, mu.beta.comm, sqrt(sigma.beta.comm))
-            tau.sq.beta.inits <- runif(p.occ, 0.5, 10)
+          if (!ind.betas && !"beta.comm" %in% names(inits)) {
+            beta.comm.inits <- c(rnorm(p.occ, mu.beta.comm, sqrt(sigma.beta.comm)))
           }
-          beta.inits <- matrix(rnorm(N * p.occ, beta.comm.inits, 
-                                     sqrt(tau.sq.beta.inits)), N, p.occ)
-          beta.inits <- c(beta.inits)
-          if (!shared.spatial) {
-            lambda.inits <- matrix(0, N, q)
-            diag(lambda.inits) <- 1
-            lambda.inits[lower.tri(lambda.inits)] <- rnorm(sum(lower.tri(lambda.inits)))
-            lambda.inits <- c(lambda.inits)
-          } else {
-            sigma.sq.inits <- rep(1, 0.1, 5)
+          if (!ind.betas && !"tau.sq.beta" %in% names(inits)) {
+            tau.sq.beta.inits <- c(runif(p.occ, 0.5, 10))
           }
-          phi.inits <- runif(q, phi.a, phi.b)
-          if (cov.model == 'matern') {
-            nu.inits <- runif(q, nu.a, nu.b)
+          if (!"beta" %in% names(inits)) {
+            beta.inits <- c(matrix(rnorm(N * p.occ, beta.comm.inits,
+              sqrt(tau.sq.beta.inits)), N, p.occ))
           }
-          if (p.occ.re > 0) {
-            sigma.sq.psi.inits <- runif(p.occ.re, 0.5, 10)
-            beta.star.inits <- rnorm(n.occ.re, 0, sqrt(sigma.sq.psi.inits[beta.star.indx + 1]))
-            beta.star.inits <- rep(beta.star.inits, N)
+          if (!shared.spatial && !"lambda" %in% names(inits)) {
+            lambda.inits <- c(.initialFactorLoadings(N, q, var.lambda))
+          }
+          if (!"phi" %in% names(inits)) {
+            phi.inits <- c(runif(q, phi.a, phi.b))
+          }
+          if (cov.model == "matern" && !"nu" %in% names(inits)) {
+            nu.inits <- c(runif(q, nu.a, nu.b))
+          }
+          if (p.occ.re > 0 && !"sigma.sq.psi" %in% names(inits)) {
+            sigma.sq.psi.inits <- c(runif(p.occ.re, 0.5, 10))
+          }
+          if (p.occ.re > 0 && !"beta.star" %in% names(inits)) {
+            beta.star.inits <- c(rep(rnorm(n.occ.re, 0,
+              sqrt(sigma.sq.psi.inits[beta.star.indx + 1])), N))
+          }
+          if (shared.spatial && !"sigma.sq" %in% names(inits)) {
+            sigma.sq.inits <- runif(1, 0.1, 5)
+          }
+          if (!is.null(init.result$pair)) {
+            pair <- .factorJitter(init.result$pair$lambda, init.result$pair$w,
+              !"lambda" %in% names(inits.user), !"w" %in% names(inits.user),
+              init.control$jitter)
+            lambda.inits <- as.double(pair$lambda)
+            w.inits <- pair$w[, ord, drop = FALSE]
+            storage.mode(w.inits) <- "double"
           }
         }
 
@@ -964,7 +973,7 @@ sfJSDM <- function(formula, data, inits, priors,
                               nu.a, nu.b, sigma.sq.psi.a, sigma.sq.psi.b, 
                               tuning.c, cov.model.indx, n.batch, 
                               batch.length, accept.rate, n.omp.threads, verbose, n.report, 
-                              samples.info, chain.info, monitors, range.ind)
+                              samples.info, chain.info, monitors, range.ind, var.lambda)
         chain.info[1] <- chain.info[1] + 1
         seeds.list[[i]] <- .Random.seed
       }
@@ -1002,7 +1011,7 @@ sfJSDM <- function(formula, data, inits, priors,
           if (!shared.spatial) {
             lambda.mat <- matrix(lambda.inits, N, q)
             out$rhat$lambda.lower.tri <- as.vector(gelman.diag(mcmc.list(lapply(out.tmp, function(a) 
-            					       mcmc(t(a$lambda.samples[c(lower.tri(lambda.mat)), ])))), 
+                                                       mcmc(t(a$lambda.samples[c(lower.tri(lambda.mat, diag = TRUE)), , drop = FALSE])))),
             					       autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
 	  }
         }
@@ -1193,10 +1202,17 @@ sfJSDM <- function(formula, data, inits, priors,
       out$cov.model.indx <- cov.model.indx
       out$n.neighbors <- n.neighbors
       out$q <- q
+      out$factor.loadings <- if (shared.spatial) "shared" else "positive-diagonal"
+      out$lambda.var <- var.lambda
       out$n.post <- n.post.samples
       out$n.thin <- n.thin
       out$n.burn <- n.burn
       out$n.chains <- n.chains
+      out$initialization <- list(method = init.method, control = init.control,
+        seconds = init.result$seconds, fallback = init.result$fallback,
+        automatic = setdiff(names(inits), names(inits.user)),
+        inits = init.result$inits)
+      if (shared.spatial) out$initialization$method <- "random"
       out$monitors <- monitors
       out$species.sds <- species.sds
       out$species.means <- species.means
@@ -1295,6 +1311,37 @@ sfJSDM <- function(formula, data, inits, priors,
 	  beta.star.inits.fit <- beta.star.inits
 	  re.level.names.fit <- re.level.names
 	}
+        # Refit the pilot on training observations only. User-supplied starts
+        # are subset to the training coordinates and random-effect levels.
+        if (init.method == "data" && !shared.spatial) {
+          inits.fit <- inits.user
+          if ("w" %in% names(inits.fit)) {
+            inits.fit$w <- inits.fit$w[, ord, drop = FALSE][, -curr.set, drop = FALSE]
+          }
+          if ("beta.star" %in% names(inits.fit) && is.matrix(inits.fit$beta.star)) {
+            inits.fit$beta.star <- inits.fit$beta.star[, match(beta.level.indx.fit,
+              beta.level.indx), drop = FALSE]
+          }
+          init.fit <- .factorDataInits(inits.fit, y.big.fit, X.big.fit, q,
+            X.re.fit, control = init.control, independent.betas = ind.betas)$inits
+          if ("beta" %in% names(init.fit)) {
+            beta.inits <- rep(as.double(init.fit$beta), length.out = N * p.occ)
+          }
+          if ("beta.comm" %in% names(init.fit)) {
+            beta.comm.inits <- rep(as.double(init.fit$beta.comm), length.out = p.occ)
+          }
+          if ("tau.sq.beta" %in% names(init.fit)) {
+            tau.sq.beta.inits <- rep(as.double(init.fit$tau.sq.beta), length.out = p.occ)
+          }
+          if ("lambda" %in% names(init.fit)) lambda.inits <- as.double(init.fit$lambda)
+          if ("sigma.sq.psi" %in% names(init.fit)) {
+            sigma.sq.psi.inits <- rep(as.double(init.fit$sigma.sq.psi), length.out = max(1L, p.occ.re))
+          }
+          if ("w" %in% names(init.fit)) w.inits.fit <- init.fit$w
+          if ("beta.star" %in% names(init.fit)) {
+            beta.star.inits.fit <- as.double(t(matrix(init.fit$beta.star, N, n.occ.re.fit)))
+          }
+        }
         verbose.fit <- FALSE
         n.omp.threads.fit <- 1
         # Don't need to reorder things, since they are already sorted by 
@@ -1318,6 +1365,7 @@ sfJSDM <- function(formula, data, inits, priors,
         u.indx.lu.fit <- indx$u.indx.lu
         ui.indx.fit <- indx$ui.indx
 
+        storage.mode(w.inits.fit) <- "double"
         storage.mode(y.fit) <- "double"
         storage.mode(X.big.fit) <- "double"
 	storage.mode(range.ind.fit) <- 'double'
@@ -1355,7 +1403,7 @@ sfJSDM <- function(formula, data, inits, priors,
 		       tuning.c, cov.model.indx, n.batch, 
         	       batch.length, accept.rate, n.omp.threads.fit, 
 		       verbose.fit, n.report, 
-        	       samples.info, chain.info, monitors.fit, range.ind.fit)
+                       samples.info, chain.info, monitors.fit, range.ind.fit, var.lambda)
 
         if (is.null(sp.names)) {
           sp.names <- paste('sp', 1:N, sep = '')
@@ -1382,15 +1430,17 @@ sfJSDM <- function(formula, data, inits, priors,
 				rep(1:n.factors, each = N), sep = '-')
         out.fit$lambda.samples <- mcmc(t(out.fit$lambda.samples))
         colnames(out.fit$lambda.samples) <- loadings.names
-        out.fit$w.samples <- array(out.fit$w.samples, dim = c(q, J, n.post.samples))
+        out.fit$w.samples <- array(out.fit$w.samples, dim = c(q, J.fit, n.post.samples))
         out.fit$w.samples <- aperm(out.fit$w.samples, c(3, 1, 2))
         out.fit$X <- X.fit
-        out.fit$y <- y.big
+        out.fit$y <- y.big.fit
         out.fit$call <- cl
         out.fit$n.samples <- n.samples
         out.fit$type <- "NNGP"
         out.fit$n.neighbors <- n.neighbors
         out.fit$q <- q
+        out.fit$factor.loadings <- if (shared.spatial) "shared" else "positive-diagonal"
+        out.fit$lambda.var <- var.lambda
         out.fit$coords <- coords.fit
         out.fit$cov.model.indx <- cov.model.indx
         out.fit$n.post <- n.post.samples

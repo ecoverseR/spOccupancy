@@ -123,6 +123,7 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
   N <- dim(y)[1]
   # Number of latent factors
   q <- n.factors
+  .validateFactorCount(q, N, allow.zero = TRUE)
   # Number of occupancy parameters 
   p.occ <- ncol(X)
   # Number of occupancy random effect parameters
@@ -168,6 +169,7 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
     priors <- list()
   }
   names(priors) <- tolower(names(priors))
+  var.lambda <- .factorLoadingVariance(priors, enabled = q > 0)
 
   # beta.comm -----------------------
   if ("beta.comm.normal" %in% names(priors)) {
@@ -372,26 +374,11 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
   if (q != 0) {
     if ("lambda" %in% names(inits)) {
       lambda.inits <- inits[["lambda"]]
-      if (!is.matrix(lambda.inits)) {
-        stop(paste("error: initial values for lambda must be a matrix with dimensions ",
-          	 N, " x ", q, sep = ""))
-      }
-      if (nrow(lambda.inits) != N | ncol(lambda.inits) != q) {
-        stop(paste("error: initial values for lambda must be a matrix with dimensions ",
-          	 N, " x ", q, sep = ""))
-      }
-      if (!all.equal(diag(lambda.inits), rep(1, q))) {
-        stop("error: diagonal of inits$lambda matrix must be all 1s")
-      }
-      if (sum(lambda.inits[upper.tri(lambda.inits)]) != 0) {
-        stop("error: upper triangle of inits$lambda must be all 0s")
-      }
+      .validateFactorLoadings(lambda.inits, N, q, "inits$lambda")
     } else {
-      lambda.inits <- matrix(0, N, q)
-      diag(lambda.inits) <- 1
-      lambda.inits[lower.tri(lambda.inits)] <- rnorm(sum(lower.tri(lambda.inits)))
+      lambda.inits <- .initialFactorLoadings(N, q, var.lambda)
       if (verbose) {
-        message("lambda is not specified in initial values.\nSetting initial values of the lower triangle to random values from a standard normal\n")
+        message("lambda is not specified in initial values.\nDrawing initial loadings from their specified priors.\n")
       }
       # lambda.inits are organized by factor, then by species. This is necessary for working
       # with dgemv.  
@@ -502,9 +489,7 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
                                    sqrt(tau.sq.beta.inits)), N, p.occ)
         beta.inits <- c(beta.inits)
         if (q != 0) {
-          lambda.inits <- matrix(0, N, q)
-          diag(lambda.inits) <- 1
-          lambda.inits[lower.tri(lambda.inits)] <- rnorm(sum(lower.tri(lambda.inits)))
+          lambda.inits <- .initialFactorLoadings(N, q, var.lambda)
           lambda.inits <- c(lambda.inits)
         }
         if (p.occ.re > 0) {
@@ -523,7 +508,7 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
         	                  tau.sq.beta.a, tau.sq.beta.b, 
                             sigma.sq.psi.a, sigma.sq.psi.b, 
                             n.samples, n.omp.threads, verbose, n.report, 
-        	                  samples.info, chain.info)
+                                  samples.info, chain.info, var.lambda)
       chain.info[1] <- chain.info[1] + 1
       seeds.list[[i]] <- .Random.seed
     }
@@ -543,7 +528,7 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
       if (q > 0) {
         lambda.mat <- matrix(lambda.inits, N, q)
         out$rhat$lambda.lower.tri <- as.vector(gelman.diag(mcmc.list(lapply(out.tmp, function(a) 
-            					       mcmc(t(a$lambda.samples[c(lower.tri(lambda.mat)), ])))), 
+                                                       mcmc(t(a$lambda.samples[c(lower.tri(lambda.mat, diag = TRUE)), , drop = FALSE])))),
             					       autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
       }
       if (p.occ.re > 0) {
@@ -625,6 +610,8 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
     out$x.names <- x.names
     out$sp.names <- sp.names
     out$q <- q
+    out$factor.loadings <- if (q > 0) "positive-diagonal" else NULL
+    out$lambda.var <- var.lambda
     out$n.post <- n.post.samples
     out$n.thin <- n.thin
     out$n.burn <- n.burn
@@ -731,7 +718,7 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
       	               tau.sq.beta.a, tau.sq.beta.b, 
 		       sigma.sq.psi.a, sigma.sq.psi.b, 
 		       n.samples, n.omp.threads.fit, verbose.fit, n.report,
-      	               samples.info, chain.info)
+                       samples.info, chain.info, var.lambda)
 
       if (is.null(sp.names)) {
         sp.names <- paste('sp', 1:N, sep = '')
@@ -752,6 +739,8 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
       out.fit$call <- cl
       out.fit$n.samples <- n.samples
       out.fit$q <- q
+      out.fit$factor.loadings <- if (q > 0) "positive-diagonal" else NULL
+      out.fit$lambda.var <- var.lambda
       out.fit$coords.fit
       out.fit$n.post <- n.post.samples
       out.fit$n.thin <- n.thin
