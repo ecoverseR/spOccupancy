@@ -61,6 +61,7 @@ install.packages("spOccupancy")
 | `svcTIntPGOcc()`       | SVC multi-season occupancy model with multiple data sources              |
 | `fpPGOcc()`            | Single-species false-positive occupancy model                            |
 | `spFpPGOcc()`          | Single-species spatial false-positive occupancy model                    |
+| `svcFpPGOcc()`         | Single-species SVC false-positive occupancy model                        |
 | `postHocLM()`          | Fit a linear (mixed) model using estimates from a previous model fit     |
 | `ppcOcc()`             | Posterior predictive check using Bayesian p-values                       |
 | `waicOcc()`            | Compute Widely Applicable Information Criterion (WAIC)                   |
@@ -164,9 +165,9 @@ Doser, J. W., Finley, A. O., Kery, M., and Zipkin, E. F. (2022). spOccupancy: An
 
 Doser, J. W., Finley, A. O., and Banerjee, S. (2023). Joint species distribution models with imperfect detection for high-dimensional spatial data. Ecology, 104(9), e4137. https://doi.org/10.1002/ecy.4137. 
 
-Doser, J. W., Finley, A. O., Saunders, S. P., Kéry, M., Weed, A. S., & Zipkin, E. F. (2024A). Modeling complex species-environment relationships through spatially-varying coefficient occupancy models. Journal of Agricultural, Biological and Environmental Statistics. https://doi.org/10.1007/s13253-023-00595-6. 
+Doser, J. W., Finley, A. O., Saunders, S. P., Kéry, M., Weed, A. S., & Zipkin, E. F. (2025). Modeling complex species-environment relationships through spatially-varying coefficient occupancy models. Journal of Agricultural, Biological and Environmental Statistics. https://doi.org/10.1007/s13253-023-00595-6. 
 
-Doser, J. W., Kéry, M., Saunders, S. P., Finley, A. O., Bateman, B. L., Grand, J., Reault, S., Weed, A. S., & Zipkin, E. F. (2024B). Guidelines for the use of spatially varying coefficients in species distribution models. Global Ecology and Biogeography, 33, e13814. https://doi.org/10.1111/geb.13814
+Doser, J. W., Kéry, M., Saunders, S. P., Finley, A. O., Bateman, B. L., Grand, J., Reault, S., Weed, A. S., & Zipkin, E. F. (2024). Guidelines for the use of spatially varying coefficients in species distribution models. Global Ecology and Biogeography, 33, e13814. https://doi.org/10.1111/geb.13814
 
 
 
