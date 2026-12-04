@@ -14,7 +14,8 @@ sfMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
           n.burn = round(.10 * n.batch * batch.length), n.thin = 1, 
           n.chains = 1, 
           k.fold, k.fold.threads = 1, k.fold.seed, 
-          k.fold.only = FALSE, ...)
+          k.fold.only = FALSE,
+          init.method = c("data", "random"), init.control = list(), ...)
 }
 
 \arguments{
@@ -61,17 +62,51 @@ easting and northing coordinate, respectively. Typically, each site in the data
     Valid tags are \code{alpha.comm}, \code{beta.comm}, \code{beta}, 
     \code{alpha}, \code{tau.sq.beta}, \code{tau.sq.alpha}, 
     \code{sigma.sq.psi}, \code{sigma.sq.p}, \code{z}, 
-    \code{phi}, \code{lambda}, and \code{nu}. \code{nu} is only specified if 
+    \code{phi}, \code{lambda}, \code{w}, \code{beta.star},
+    \code{alpha.star}, and \code{nu}. \code{nu} is only specified if
     \code{cov.model = "matern"}, and \code{sigma.sq.psi} and \code{sigma.sq.p} are
     only specified if random effects are included in \code{occ.formula} or 
     \code{det.formula}, respectively. The value portion of each tag is 
     the parameter's initial value. See \code{priors} description for definition
     of each parameter name. Additionally, the tag \code{fix} can be set to \code{TRUE} 
     to fix the starting values across all chains. If \code{fix} is not specified
-    (the default), starting values are varied randomly across chains.}
+    (the default), automatically generated factor starts are perturbed across
+    chains and omitted spatial parameters are drawn from their priors.
+    Explicitly supplied starts are preserved in every chain.
+    \code{w} is a finite numeric matrix with \code{n.factors} rows and
+    \code{nrow(data$coords)} columns, in the original coordinate-row order.
+    With \code{data$grid.index}, supply one column per spatial grid cell, not
+    one per observation site. Cross-validation recomputes automatic starts
+    from the training data, and subsets supplied scores to training cells.
+    Ordinary random-effect starts \code{beta.star} and \code{alpha.star}
+    are finite species-by-level matrices, with columns ordered by random
+    intercept term and then increasing level within term.}
+
+  \item{init.method}{initialization method for omitted factor loading and
+    score values. The default, \code{"data"}, fits regularized logistic
+    pilots with detection-aware occupancy EM, forms
+    working residuals, and uses an SVD followed by a triangular rotation and
+    positive sign orientation to construct paired starts. Omitted regression,
+    community, ordinary random-effect and occupancy starts are also filled
+    from the pilot. Supplied entries always take precedence. If both
+    \code{lambda} and \code{w} are supplied, the pilot is skipped. If only one
+    is supplied, the other is estimated against the pilot residual surface.
+    \code{"random"} uses prior loading draws and zero omitted scores.
+    Spatial decay and smoothness starts retain their specified values or
+    prior draws. The method does not change the model priors or Gibbs updates.}
+
+  \item{init.control}{named list controlling the data-based pilot:
+    \code{jitter} (default 0.05) is the normal perturbation standard deviation
+    for automatic free loadings and scores, with log-scale perturbations
+    for diagonal loadings; \code{ridge} (0.1) and \code{group.ridge} (1) are
+    positive pilot precision penalties for fixed coefficients and random
+    intercept levels; \code{em.iterations} (30) and \code{irls.iterations}
+    (40) are positive integer iteration limits. Use \code{jitter = 0} for
+    an unperturbed factor pair. These are initialization controls, not priors.
+    Unknown entries are rejected. See the \href{https://www.doserlab.com/files/spoccupancy-web/articles/factorInitialization.html}{factor initialization article}.}
 
   \item{priors}{a list with each tag corresponding to a parameter name. 
-  Valid tags are \code{beta.comm.normal}, \code{alpha.comm.normal}, 
+  Valid tags are \code{lambda.var}, \code{beta.comm.normal}, \code{alpha.comm.normal},
   \code{tau.sq.beta.ig}, \code{tau.sq.alpha.ig}, \code{tau.beta.half.t}, 
   \code{tau.alpha.half.t}, \code{sigma.sq.psi}, 
   \code{sigma.sq.p}, \code{phi.unif}, 
@@ -104,12 +139,26 @@ easting and northing coordinate, respectively. Typically, each site in the data
   The hyperparameters of the Uniform are passed as a list with two elements, 
   with both elements being vectors of length \code{n.factors} corresponding to the lower and 
   upper support, respectively, or as a single value if the same value is assigned
-  for all factors. The priors for the factor loadings matrix \code{lambda} are fixed
-  following the standard spatial factor model to ensure parameter 
-  identifiability (Christensen and Amemlya 2002). The
-  upper triangular elements of the \code{N x n.factors} matrix are fixed at 0 and the 
-  diagonal elements are fixed at 1. The lower triangular elements are assigned a 
-  standard normal prior (i.e., mean 0 and variance 1).
+  for all factors. Factor variances are fixed at 1 (the parent-GP variance for spatial
+  factors). The upper triangular elements of each \code{N x n.factors}
+  loading matrix \code{lambda} are fixed at 0. Diagonal loadings are estimated
+  and constrained to be strictly positive. Specify \code{priors$lambda.var} as
+  a positive finite numeric scalar. The default is 1.
+  Each strictly lower triangular loading has a centered normal prior with
+  this variance, and each diagonal has the corresponding normal prior
+  restricted to \eqn{(0, \infty)}. Thus \code{lambda.var} is the underlying
+  normal variance, not the variance of the half-normal distribution; the latter
+  is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}. A scalar is used for every loading matrix.
+  Loadings determine the factor contribution amplitudes.
+  Initial diagonal values may be any finite positive values, including 1.
+  Omitted loading and score starts are constructed together when
+  \code{init.method = "data"}; \code{init.method = "random"} draws loadings
+  from their specified priors and initializes omitted scores to zero. Use an \code{N x n.factors} matrix for loading starts.
+  With \code{inits$fix = TRUE}, chains use the same initial values; this does
+  not fix parameters during sampling. No loading proposal tuning is needed
+  because loadings use Gaussian Gibbs updates followed by joint sign orientation.
+  The first \code{n.factors} species define the triangular constraints, so
+  their order is part of the model specification.
   \code{sigma.sq.psi} and \code{sigma.sq.p} are the random 
   effect variances for any occurrence or
   detection random effects, respectively, and are assumed to follow an inverse
@@ -171,13 +220,13 @@ easting and northing coordinate, respectively. Typically, each site in the data
   \item{accept.rate}{target acceptance rate for Adaptive MCMC. Defaul is 
     0.43. See Roberts and Rosenthal (2009) for details.}
   
-  \item{n.omp.threads}{a positive integer indicating
-   the number of threads to use for SMP parallel processing within chains. The package must
-   be compiled for OpenMP support. For most Intel-based machines, we
-   recommend setting \code{n.omp.threads} up to the number of
-   hyperthreaded cores. Note, \code{n.omp.threads} > 1 might not
-   work on some systems.}
- 
+  \item{n.omp.threads}{a positive integer indicating the number of OpenMP
+   threads to use within each chain. The package must be compiled with OpenMP
+   support. The BLAS/LAPACK linked to R must support concurrent calls from
+   multiple threads; restricting BLAS to one thread does not by itself ensure
+   this. See the parallel computing details in \code{\link{spOccupancy}}.
+   Benchmark thread counts on your system; additional threads need not be faster.}
+
   \item{verbose}{if \code{TRUE}, messages about data preparation, 
     model specification, and progress of the sampler are printed to the screen. 
     Otherwise, no messages are printed.}
@@ -269,6 +318,11 @@ easting and northing coordinate, respectively. Typically, each site in the data
 }
 
 \value{
+The returned \code{initialization} list records the method, controls, pilot
+elapsed seconds, rank-deficient fallback flag, automatically filled entries,
+and supplied or pilot-generated first-chain input starts (in the original
+coordinate order). Separately drawn prior starts are not included in this list.
+
   An object of class \code{sfMsPGOcc} that is a list comprised of: 
 
   \item{beta.comm.samples}{a \code{coda} object of posterior samples
@@ -292,6 +346,9 @@ easting and northing coordinate, respectively. Typically, each site in the data
   \item{theta.samples}{a \code{coda} object of posterior samples
     for the species level correlation parameters.}
 
+  \item{factor.loadings}{the loading parameterization, \code{"positive-diagonal"}
+    for factor models. Fits from the former fixed-diagonal model must be refitted.}
+  \item{lambda.var}{the underlying normal prior variance used for each loading matrix.}
   \item{lambda.samples}{a \code{coda} object of posterior samples
     for the latent spatial factor loadings.}
 

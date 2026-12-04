@@ -152,6 +152,7 @@ articles:
     - modelFitting 
     - dataFormatting
     - factorModels
+    - factorInitialization
     - spaceTimeModels
     - spaceTimeModelsHTML
     - randomEffects

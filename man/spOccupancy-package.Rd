@@ -103,6 +103,29 @@ model fitted values, and the \code{predict} function for predicting occupancy an
 across an area of interest.
 }
 
+\section{Parallel computing}{
+The \code{n.omp.threads} argument controls OpenMP threads within a chain.
+Spatial covariance updates can call BLAS/LAPACK concurrently from these
+threads. The BLAS/LAPACK linked to R must therefore be safe for concurrent
+calls, even if each individual BLAS operation uses only one thread.
+
+For OpenBLAS built with \code{USE_THREAD=0}, its build documentation requires
+\code{USE_LOCKING=1} for calls from multiple application threads. Alternatively,
+use a thread-safe threaded build and control its internal parallelism separately.
+Setting \code{OPENBLAS_NUM_THREADS=1} cannot add locking to an unsafe build.
+For OpenMP builds of OpenBLAS, consult its documentation for the applicable
+OpenMP thread controls; \code{OPENBLAS_NUM_THREADS} is not the thread control for
+those builds. Limit nested parallelism to avoid oversubscribing the machine.
+See \url{https://github.com/OpenMathLib/OpenBLAS/blob/develop/docs/build_system.md}
+and \url{https://github.com/OpenMathLib/OpenBLAS/blob/develop/USAGE.md}.
+
+If the BLAS build's concurrency support is uncertain, use
+\code{n.omp.threads = 1}. Benchmark supported thread counts on the intended
+model and data. Concurrent-call failures can produce incorrect numerical
+results as well as linear algebra errors; a fit finishing without an error is
+not a test of BLAS thread safety.
+}
+
 \references{
 
   Doser, J. W., Finley, A. O., Kery, M., & Zipkin, E. F. (2022). 

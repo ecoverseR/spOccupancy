@@ -1,0 +1,254 @@
+---
+title: "Starting values for spatial factor models"
+author: "Andrew O. Finley"
+date: "November 30, 2026"
+description: Choosing starting values for MCMC chains
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{Starting values for spatial factor models}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(comment = "", collapse = TRUE, fig.align = "center")
+```
+
+# Choosing starting values
+
+`sfJSDM()` and `sfMsPGOcc()` use data-based starting values by default
+(`init.method = "data"`). These provide initial regression coefficients,
+factor loadings and factor scores before MCMC sampling begins. The loading
+and score starts are constructed together; their MCMC updates are unchanged.
+
+For example, fit an intercept-only occupancy model to the included bird
+survey data:
+
+```{r example, eval = FALSE}
+library(spOccupancy)
+data(hbef2015)
+set.seed(100)
+
+fit <- sfMsPGOcc(
+  occ.formula = ~ 1, det.formula = ~ 1,
+  data = hbef2015, n.factors = 3,
+  init.method = "data", init.control = list(jitter = 0.05),
+  priors = list(lambda.var = 1),
+  n.batch = 200, batch.length = 25,
+  n.burn = 0, n.thin = 20, n.chains = 4
+)
+
+fit$initialization$inits$lambda
+```
+
+Here, `n.burn = 0` retains the initial iterations for trace inspection.
+
+Use `init.method = "random"` to draw omitted loadings from their priors
+and start omitted scores at zero. To provide your own values, supply
+`inits$lambda` as a species-by-factor matrix and `inits$w` as a
+factor-by-location matrix, with locations in the original coordinate order.
+Supplied values are preserved. With data-based initialization, a missing
+loading or score block is estimated using the supplied block.
+
+# How initialization works
+
+Write the spatial contribution for species $i$ at location $s$ as
+$\boldsymbol\lambda_i^\top\boldsymbol w(s)$. With $N$ species, $J$ spatial
+locations and $q$ factors, the starting matrices are
+$\Lambda\in\mathbb R^{N\times q}$ and $W\in\mathbb R^{q\times J}$.
+The following steps construct an approximation $\Lambda W$ to variation
+left after preliminary regression fits.
+
+## Preliminary regressions
+
+For each species, fit a logistic regression without spatial factors.
+Let $D$ contain the fixed-effect covariates and indicator columns for any
+random-intercept groups. The preliminary coefficient vector $b$ minimizes
+
+$$
+\sum_l a_l\{\log(1+\exp(D_l b))-t_lD_l b\}
+  +\tfrac12 b^\top P b.
+$$
+
+Here $t_l$ is a binary or fractional response, $a_l$ is its weight, and $P$
+is diagonal. Its entries are `ridge` (default 0.1) for regression coefficients
+and `group.ridge` (default 1) for group effects, including a penalty on the
+intercept. Penalized iteratively reweighted least squares uses a line search,
+a probability-variance floor of $10^{-7}$ and at most `irls.iterations`
+(default 40) steps. These penalties stabilize starting values only.
+
+For `sfJSDM()`, use the observed responses with unit weights. For
+`sfMsPGOcc()`, alternate occurrence and detection fits using an EM algorithm.
+Given preliminary occupancy probabilities $\psi_{is}$ and detection
+probabilities $p_{isk}$, the conditional occupancy probability is
+
+$$
+\gamma_{is} =
+\begin{cases}
+1, & \text{if any visit detects species }i,\\
+\displaystyle\frac{\psi_{is}\prod_{k\in O_{is}}(1-p_{isk})}
+{1-\psi_{is}+\psi_{is}\prod_{k\in O_{is}}(1-p_{isk})},
+& \text{otherwise},
+\end{cases}
+$$
+
+where $O_{is}$ contains the observed visits. Refit occurrence using
+$t_{is}=\gamma_{is}$ and detection using the observed $y_{isk}$ with weights
+$a_{isk}=\gamma_{is}$. Initialize occurrence from whether a species was ever
+detected and detection from sites with a detection. Stop when the largest
+coefficient change is below $10^{-5}$ or after `em.iterations` (default 30)
+steps. Missing visits contribute no detection likelihood; sites with no
+observed visits are excluded from the occurrence fit.
+
+## Residual surface
+
+For each observed site, form a stabilized working residual
+
+$$
+u_{is}=\operatorname{clip}_{[-4,4]}
+\left\{\frac{t_{is}-\widehat\psi_{is}}
+{\max[\widehat\psi_{is}(1-\widehat\psi_{is}),\,0.05]}\right\},
+$$
+
+using $t_{is}=y_{is}$ for `sfJSDM()` and the final $\gamma_{is}$ for
+`sfMsPGOcc()`. Remove its projection onto the occurrence design:
+$\boldsymbol r_i=(I-D_iD_i^+)\boldsymbol u_i$, where $D_i^+$ denotes a
+generalized inverse and the projection is computed by QR decomposition on
+observed sites. Unobserved sites receive zero residuals. If several sites
+share a spatial grid cell, average their residuals. This gives an
+$N\times J$ surface $E$; unused grid cells receive zeros.
+
+## Constrained loadings and factor scores
+
+Take the rank-$q$ singular value approximation
+$E\approx U_q\Delta_q V_q^\top$ and set
+
+$$
+L=U_q\Delta_q^{1/2},\qquad F=\Delta_q^{1/2}V_q^\top.
+$$
+
+Let $A$ be the first $q$ rows of $L$. A QR decomposition
+$A^\top=QT$ gives $LQ$ a lower-triangular leading block. Rotate both matrices,
+$\widetilde L=LQ$ and $\widetilde F=Q^\top F$, then flip each loading column
+and corresponding score row together when its diagonal is negative.
+For these sign-adjusted matrices, define
+
+$$
+c_h=\sqrt{J^{-1}\sum_s\widetilde F_{hs}^2},\qquad
+\Lambda_{\cdot h}=c_h\widetilde L_{\cdot h},\qquad
+W_{h\cdot}=\widetilde F_{h\cdot}/c_h.
+$$
+
+These transformations preserve $\Lambda W=LF$, give zeros above the
+loading diagonal and positive diagonal entries, and put each starting score
+row on a unit root-mean-square scale. This scaling is only an initialization
+convention. It does not estimate spatial decay or impose a sample-variance
+constraint during MCMC.
+
+If the residual surface or its leading loading block is rank deficient,
+use an identity leading loading block, take the first $q$ residual rows as
+scores, and obtain the remaining loading rows by ridge regression with
+penalty 0.1. This fallback satisfies the constraints but need not reproduce
+the rank-$q$ approximation; `fit$initialization$fallback` records its use.
+
+## User-supplied blocks and chain variation
+
+When only $\Lambda$ is supplied, estimate the missing scores as
+$W=(\Lambda^\top\Lambda+\rho I)^{-1}\Lambda^\top E$, with
+$\rho=$ `init.control$ridge`. When only $W$ is supplied and it has full row
+rank, regress each residual row on its permitted score rows with the same
+ridge penalty. If a fitted diagonal is nonpositive, set it to $10^{-4}$ and
+refit that row's other coefficients conditional on this value. With
+rank-deficient supplied scores, retain the preliminary loading starts and
+record a fallback. Supplying both blocks skips the preliminary fit.
+
+Omitted regression and group-effect starts come from the preliminary fits.
+Community means and variances use the species coefficients (variance floor
+0.05); group variance starts use mean squared group effects (floor 0.01).
+Omitted latent occupancy states are drawn as
+$z_{is}\sim\operatorname{Bernoulli}(\gamma_{is})$. User-supplied values and
+fixed community parameters under independent regression priors are preserved.
+
+For automatic factor starts, add independent $N(0,\delta^2)$ noise to
+permitted off-diagonal loadings and scores, and multiply each diagonal by
+$\exp(\epsilon_h)$ with $\epsilon_h\sim N(0,\delta^2)$.
+Here $\delta=$ `init.control$jitter` (default 0.05); set it to zero to disable
+these perturbations. Upper-triangular zeros remain zero. Each chain receives
+new perturbations unless `inits$fix = TRUE`.
+
+Loading matrices have zeros above the diagonal and **strictly positive,
+estimated diagonal elements**. These diagonals are updated during MCMC.
+The spatial factor variance parameters remain
+fixed at 1. `priors$lambda.var` controls the loading prior, while
+`init.control` affects only initialization.
+
+Spatial decay starts are supplied through `inits$phi` or drawn from their
+priors. Supplied and pilot-generated starts and the fallback indicator are recorded in
+`fit$initialization`. See `?sfMsPGOcc` or `?sfJSDM` for additional controls.
+
+# Chain behavior
+
+```{r trace-data, include = FALSE}
+traces <- readRDS("factor-initialization-short/traces.rds")
+end <- max(traces$iteration)
+comparison <- traces$summary
+plot.trace <- function(parameter) {
+  values <- traces$values[, parameter, ]
+  actual <- traces$parameters[parameter, ]
+  loading <- actual$kind == "loading"
+  title <- if (loading) bquote(lambda[.(actual$species)*","*.(actual$factor)]) else
+    bquote(phi[.(actual$factor)])
+  plot(NA, xlim = range(traces$iteration),
+       ylim = range(c(0, values, actual$truth)), xlab = "MCMC iteration",
+       ylab = if (loading) "Loading" else "Decay", main = title)
+  colors <- c(random = "grey65", paired = "#0072B2")
+  for (job in seq_len(nrow(traces$jobs))) {
+    lines(traces$iteration, values[, job],
+          col = colors[traces$jobs$arm[job]], lwd = .8)
+  }
+  abline(h = actual$truth, lty = 2)
+}
+```
+
+The figures show `r end` iterations of four chains per strategy in a
+simulated occupancy model with 12 species, 5000 sites and three factors.
+Data-based loading and score starts are compared with random loadings and
+zero scores. All other starts, priors and sampler settings are held the same.
+The full traces include initialization and warmup. Dashed horizontal lines
+mark the simulated values.
+
+```{r comparison, echo = FALSE, fig.width = 9, fig.height = 6, fig.cap = "Loading diagonals and spatial decays. Blue: data-based starts; grey: random loadings and zero scores. Each line represents one chain, including warmup."}
+par(mfrow = c(2, 3), mar = c(4, 4, 2, 1))
+selected <- with(traces$parameters, which(kind == "decay" | species == factor))
+for (parameter in selected) plot.trace(parameter)
+```
+
+Across all estimated loadings, the mean absolute error of the loading means
+for the second half of these chains is
+`r sprintf("%.2f", comparison$loading.mean.absolute.error[comparison$arm == "paired"])`
+with data-based starts and
+`r sprintf("%.2f", comparison$loading.mean.absolute.error[comparison$arm == "random"])`
+with random factor starts. This describes one simulated example; closeness
+to truth alone does not establish convergence. Check agreement and stability
+across chains before using posterior summaries.
+
+<details>
+<summary>All 33 estimated loadings, grouped by factor</summary>
+
+Each panel shows one loading, including its starting value and the full
+chain. The three structural zeros above the diagonal are omitted.
+
+```{r all-loadings, echo = FALSE, fig.width = 9, fig.height = 10, fig.alt = "Full traces for every estimated loading, grouped by factor. Blue lines show four chains with data-based starts, grey lines four chains with random loadings and zero scores, and dashed lines the simulated truth."}
+for (factor in 1:3) {
+  selected <- which(traces$parameters$kind == "loading" &
+                    traces$parameters$factor == factor)
+  par(mfrow = c(4, 3), mar = c(4, 4, 2, 1))
+  for (parameter in selected) plot.trace(parameter)
+  for (blank in seq_len(12 - length(selected))) plot.new()
+}
+```
+
+</details>

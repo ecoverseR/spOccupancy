@@ -44,3 +44,8 @@ jobs:
           extra-packages: rcmdcheck
 
       - uses: r-lib/actions/check-r-package@v2
+
+      # tests/ is excluded from the package tarball, so run these from source.
+      - name: Factor model regression tests
+        run: testthat::test_local(".", filter = "factor-", stop_on_failure = TRUE)
+        shell: Rscript {0}

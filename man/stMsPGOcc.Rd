@@ -76,7 +76,7 @@ stMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     (the default), starting values are varied randomly across chains.}
 
   \item{priors}{a list with each tag corresponding to a parameter name. 
-  Valid tags are \code{beta.comm.normal}, \code{alpha.comm.normal}, 
+  Valid tags are \code{lambda.var}, \code{beta.comm.normal}, \code{alpha.comm.normal},
   \code{tau.sq.beta.ig}, \code{tau.sq.alpha.ig}, \code{sigma.sq.psi}, 
   \code{sigma.sq.p}, \code{phi.unif}, \code{nu.unif}, \code{sigma.sq.t.ig}, and 
   \code{rho.unif}. Community-level occurrence (\code{beta.comm}) and detection 
@@ -103,13 +103,25 @@ stMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
   with both elements being vectors of length \code{n.factors} 
   corresponding to the lower and 
   upper support, respectively, or as a single value if the same value is assigned
-  for all factor combinations. The priors for the factor loadings 
-  matrix \code{lambda} are fixed
-  following the standard spatial factor model to ensure parameter 
-  identifiability (Christensen and Amemlya 2002). The
-  upper triangular elements of the \code{N x n.factors} matrix are fixed at 0 and the 
-  diagonal elements are fixed at 1. The lower triangular elements are assigned a 
-  standard normal prior (i.e., mean 0 and variance 1).
+  for all factor combinations. Factor variances are fixed at 1 (the parent-GP variance for spatial
+  factors). The upper triangular elements of each \code{N x n.factors}
+  loading matrix \code{lambda} are fixed at 0. Diagonal loadings are estimated
+  and constrained to be strictly positive. Specify \code{priors$lambda.var} as
+  a positive finite numeric scalar. The default is 1.
+  Each strictly lower triangular loading has a centered normal prior with
+  this variance, and each diagonal has the corresponding normal prior
+  restricted to \eqn{(0, \infty)}. Thus \code{lambda.var} is the underlying
+  normal variance, not the variance of the half-normal distribution; the latter
+  is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}. A scalar is used for every loading matrix.
+  Loadings determine the factor contribution amplitudes.
+  Initial diagonal values may be any finite positive values, including 1.
+  If \code{inits$lambda} is omitted, initial loadings are drawn from their
+  specified priors. Use an \code{N x n.factors} matrix for loading starts.
+  With \code{inits$fix = TRUE}, chains use the same initial values; this does
+  not fix parameters during sampling. No loading proposal tuning is needed
+  because loadings use Gaussian Gibbs updates followed by joint sign orientation.
+  The first \code{n.factors} species define the triangular constraints, so
+  their order is part of the model specification.
   \code{sigma.sq.psi} and \code{sigma.sq.p} are the random 
   effect variances for any occurrence or
   detection random effects, respectively, and are assumed to follow an inverse
@@ -183,13 +195,13 @@ stMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
   \item{accept.rate}{target acceptance rate for Adaptive MCMC. Defaul is 
     0.43. See Roberts and Rosenthal (2009) for details.}
   
-  \item{n.omp.threads}{a positive integer indicating
-   the number of threads to use for SMP parallel processing within chains. The package must
-   be compiled for OpenMP support. For most Intel-based machines, we
-   recommend setting \code{n.omp.threads} up to the number of
-   hyperthreaded cores. Note, \code{n.omp.threads} > 1 might not
-   work on some systems.}
- 
+  \item{n.omp.threads}{a positive integer indicating the number of OpenMP
+   threads to use within each chain. The package must be compiled with OpenMP
+   support. The BLAS/LAPACK linked to R must support concurrent calls from
+   multiple threads; restricting BLAS to one thread does not by itself ensure
+   this. See the parallel computing details in \code{\link{spOccupancy}}.
+   Benchmark thread counts on your system; additional threads need not be faster.}
+
   \item{verbose}{if \code{TRUE}, messages about data preparation, 
     model specification, and progress of the sampler are printed to the screen. 
     Otherwise, no messages are printed.}
@@ -287,6 +299,9 @@ stMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     for the species level correlation parameters and the species-level
     temporal autocorrelation parameters.}
 
+  \item{factor.loadings}{the loading parameterization, \code{"positive-diagonal"}
+    for factor models. Fits from the former fixed-diagonal model must be refitted.}
+  \item{lambda.var}{the underlying normal prior variance used for each loading matrix.}
   \item{lambda.samples}{a \code{coda} object of posterior samples
     for the latent spatial factor loadings.}
 

@@ -16,6 +16,10 @@ updateMCMC(object, n.batch, n.samples, n.burn = 0, n.thin,
   to pick up where you left off. This function is currently in development, and only currently works 
   with the following spOccupancy and spAbundance model objects: msAbund, sfJSDM, lfJSDM, svcTIntAbund. Note that
   cross-validation is not possible when updating the model.
+  Factor-model fits made with fixed unit loading diagonals must be refitted
+  using the positive-diagonal parameterization. Such fits cannot be continued
+  with this function, even when \code{keep.orig = FALSE}, because the target
+  posterior has changed.
 }
 
 \arguments{
