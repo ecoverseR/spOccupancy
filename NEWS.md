@@ -1,10 +1,5 @@
 # spOccupancy 0.8.2.9000
 
-+ The seven factor-model functions now use the BayesLogit C-callable API for
-  Polya-Gamma draws, using its exact integer-shape Devroye sampler. This adds
-  a dependency on BayesLogit (>= 2.4) and requires R >= 3.6.0. The likelihood
-  and site-wise factor-score updates are unchanged; seeded draw sequences differ.
-
 + Add paired, data-based loading and score initialization to `sfJSDM()` and
   `sfMsPGOcc()`, with `init.method` and `init.control`, preservation of supplied
   starts, training-fold pilots, and an initialization website article with

@@ -714,7 +714,7 @@ extern "C" {
             // Only calculate if site is within the range. Note this will not change
 	    // by iteration.  
             if (rangeInd[j * N + i] == 1.0) {
-              omegaOcc[j * N + i] = rpgFactor(1.0, F77_NAME(ddot)(&pOcc, &X[i * JpOcc + j], &J, &beta[i], &N) + wSites[j * N + i] + betaStarSites[i * J + j]);
+              omegaOcc[j * N + i] = rpg(1.0, F77_NAME(ddot)(&pOcc, &X[i * JpOcc + j], &J, &beta[i], &N) + wSites[j * N + i] + betaStarSites[i * J + j]);
 	    }
           } // j
           /********************************************************************
@@ -723,13 +723,13 @@ extern "C" {
           if (nObs == J) {
             for (r = 0; r < nObs; r++) {
               if (z[zLongIndx[r] * N + i] == 1.0) {
-                omegaDet[r] = rpgFactor(K[r], F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
+                omegaDet[r] = rpg(K[r], F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
 	      }
             } // r
           } else {
             for (r = 0; r < nObs; r++) {
               if (z[zLongIndx[r] * N + i] == 1.0) {
-                omegaDet[r] = rpgFactor(1.0, F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
+                omegaDet[r] = rpg(1.0, F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
 	      }
             } // r
           }

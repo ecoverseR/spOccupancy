@@ -235,6 +235,3 @@ importFrom("foreach", "foreach", "%do%", "%dopar%")
 importFrom("doParallel", "registerDoParallel", "stopImplicitCluster")
 importFrom("methods", "is")
 importFrom("spAbundance", "msAbund")
-# Not called from R: importing loads BayesLogit so that rpgFactor() can
-# use R_GetCCallable("BayesLogit", "rpg_devroye"). Do not remove.
-importFrom("BayesLogit", "rpg.devroye")

@@ -574,7 +574,7 @@ extern "C" {
            *******************************************************************/
           for (j = 0; j < J; j++) {
             if (rangeInd[j * N + i] == 1.0) {
-              omegaOcc[j * N + i] = rpgFactor(1.0, F77_NAME(ddot)(&pOcc, &X[i * JpOcc + j], &J, &beta[i], &N) + wStar[j * N + i] + betaStarSites[i * J + j]);
+              omegaOcc[j * N + i] = rpg(1.0, F77_NAME(ddot)(&pOcc, &X[i * JpOcc + j], &J, &beta[i], &N) + wStar[j * N + i] + betaStarSites[i * J + j]);
 	    }
           } // j
           /********************************************************************

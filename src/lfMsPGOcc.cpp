@@ -534,7 +534,7 @@ extern "C" {
          *Update Occupancy Auxiliary Variables 
          *******************************************************************/
         for (j = 0; j < J; j++) {
-          omegaOcc[j * N + i] = rpgFactor(1.0, F77_NAME(ddot)(&pOcc, &X[j], &J, &beta[i], &N) + wStar[j * N + i] + betaStarSites[i * J + j]);
+          omegaOcc[j * N + i] = rpg(1.0, F77_NAME(ddot)(&pOcc, &X[j], &J, &beta[i], &N) + wStar[j * N + i] + betaStarSites[i * J + j]);
         } // j
         /********************************************************************
          *Update Detection Auxiliary Variables 
@@ -542,13 +542,13 @@ extern "C" {
         if (nObs == J) {
           for (r = 0; r < nObs; r++) {
             if (z[zLongIndx[r] * N + i] == 1.0) {
-              omegaDet[r] = rpgFactor(K[r], F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
+              omegaDet[r] = rpg(K[r], F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
 	    }
           } // r
         } else {
           for (r = 0; r < nObs; r++) {
             if (z[zLongIndx[r] * N + i] == 1.0) {
-              omegaDet[r] = rpgFactor(1.0, F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
+              omegaDet[r] = rpg(1.0, F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
 	    }
           } // r
         }

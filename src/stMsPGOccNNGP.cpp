@@ -779,7 +779,7 @@ extern "C" {
 	      // site/year combination and when the location is within the 
 	      // current species' range. 
 	      if (zDatIndx[t * J + j] == 1) {
-                omegaOcc[t * JN + j * N + i] = rpgFactor(1.0, F77_NAME(ddot)(&pOcc, &X[t * J + j], &JnYears, &beta[i], &N) +
+                omegaOcc[t * JN + j * N + i] = rpg(1.0, F77_NAME(ddot)(&pOcc, &X[t * J + j], &JnYears, &beta[i], &N) +
 				                        wStar[gridIndx[j] * N + i] + betaStarSites[t * JN + j * N + i] + eta[i * nYearsMax + t]);
                 kappaOcc[t * JN + j * N + i] = z[t * JN + j * N + i] - 1.0 / 2.0; 
 	        zStar[t * JN + j * N + i] = kappaOcc[t * JN + j * N + i] / omegaOcc[t * JN + j * N + i];
@@ -796,7 +796,7 @@ extern "C" {
 	     // If the site is occupied and data were collected at that site/year combo
 	     // (site won't be occupied at locations outside of the species range).
              if ((z[yearIndx * JN + siteIndx * N + i] == 1.0) && (zDatIndx[zLongIndx[r]] == 1)) {
-               omegaDet[r] = rpgFactor(1.0, F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
+               omegaDet[r] = rpg(1.0, F77_NAME(ddot)(&pDet, &Xp[r], &nObs, &alpha[i], &N) + alphaStarObs[i * nObs + r]);
 	     }
            } // r
 

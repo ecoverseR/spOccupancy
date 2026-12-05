@@ -5,4 +5,3 @@ double truncgamma();
 double tinvgauss(double z, double t);
 double samplepg(double z);
 double rpg(int n, double z);
-double rpgFactor(int n, double z);
