@@ -47,10 +47,17 @@ static const R_CallMethodDef CallEntries[] = {
     {"fpPGOcc", (DL_FUNC) &fpPGOcc, 51},
     {"spFpPGOccNNGP", (DL_FUNC) &spFpPGOccNNGP, 63},
     {"svcFpPGOccNNGP", (DL_FUNC) &svcFpPGOccNNGP, 64},
+    {"idist", (DL_FUNC) &idist, 6},
+    {"mkSpCov", (DL_FUNC) &mkSpCov, 7},
+    {"mkUIndx", (DL_FUNC) &mkUIndx, 8},
+    {"mkNNIndx", (DL_FUNC) &mkNNIndx, 7},
+    {"mkNNIndxCB", (DL_FUNC) &mkNNIndxCB, 7},
     {NULL, NULL, 0}
 };
 
-void R_init_spOccupancy(DllInfo *dll)
+// extern "C" so the symbol is not C++-mangled: R looks up R_init_<pkg> by its
+// plain C name, and without it the registration below never runs.
+extern "C" void R_init_spOccupancy(DllInfo *dll)
 {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);

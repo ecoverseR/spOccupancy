@@ -1,4 +1,4 @@
-useDynLib(spOccupancy, .registration=TRUE)
+useDynLib(spOccupancy, .registration = TRUE, .fixes = "C_")
 
 export(PGOcc)
 export(simOcc)

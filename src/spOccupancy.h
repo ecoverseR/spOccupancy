@@ -702,4 +702,18 @@ extern "C" {
                       SEXP nReport_r, SEXP samplesInfo_r, SEXP chainInfo_r,
                       SEXP gridIndx_r);
 
+  // Spatial utilities (defined in idist.cpp, mkSpCov.cpp, nn.cpp)
+  SEXP idist(SEXP coords1_r, SEXP n1_r, SEXP coords2_r, SEXP n2_r, SEXP p_r, SEXP D_r);
+
+  SEXP mkSpCov(SEXP coords_r, SEXP n_r, SEXP m_r, SEXP Psi_r, SEXP V_r, SEXP theta_r, SEXP covModel_r);
+
+  SEXP mkUIndx(SEXP n_r, SEXP m_r, SEXP nnIndx_r, SEXP uIndx_r, SEXP uIndxLU_r, 
+               SEXP uiIndx_r, SEXP nnIndxLU_r, SEXP searchType_r);
+
+  SEXP mkNNIndx(SEXP n_r, SEXP m_r, SEXP coords_r, SEXP nnIndx_r, SEXP nnDist_r, 
+                SEXP nnIndxLU_r, SEXP nThreads_r);
+
+  SEXP mkNNIndxCB(SEXP n_r, SEXP m_r, SEXP coords_r, SEXP nnIndx_r, SEXP nnDist_r, 
+                  SEXP nnIndxLU_r, SEXP nThreads_r);
+
 }
