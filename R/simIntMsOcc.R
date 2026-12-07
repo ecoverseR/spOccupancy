@@ -133,7 +133,8 @@ simIntMsOcc <- function(n.data, J.x, J.y, J.obs, n.rep, n.rep.max, N,
       stop("error: n.factors must be specified when factor.model = TRUE")
     }
     .validateFactorCount(n.factors, N.max)
-    var.lambda <- .factorLoadingVariance(list(lambda.var = lambda.var), length(svc.cols))
+    var.lambda <- .factorLoadingVariance(list(lambda.var = lambda.var), length(svc.cols),
+                                         arg.name = "lambda.var")
     q.p.svc <- n.factors * length(svc.cols)
     if (sp) {
       if (!missing(sigma.sq)) {
@@ -166,9 +167,12 @@ simIntMsOcc <- function(n.data, J.x, J.y, J.obs, n.rep, n.rep.max, N,
   }
   # p.RE ----------------------------
   if (!is.list(p.RE)) {
-    stop(paste("error: if species, p.RE must be a list with ", n.data, " lists", sep = ''))
+    stop(paste("error: if specified, p.RE must be a list with ", n.data, " lists", sep = ''))
   }
   if (length(p.RE) > 0) {
+    if (length(p.RE) != n.data) {
+      stop(paste("error: if specified, p.RE must be a list with ", n.data, " lists", sep = ''))
+    }
     for (q in 1:n.data) {
       names(p.RE[[q]]) <- tolower(names(p.RE[[q]]))
       if (!is.list(p.RE[[q]])) {
@@ -416,7 +420,6 @@ simIntMsOcc <- function(n.data, J.x, J.y, J.obs, n.rep, n.rep.max, N,
         z[i, j] <- 0
       }
     }
-    z[i, ] <- rbinom(J, 1, psi[i, ])
   }
 
   # Data Formation --------------------------------------------------------
@@ -427,7 +430,7 @@ simIntMsOcc <- function(n.data, J.x, J.y, J.obs, n.rep, n.rep.max, N,
     y[[l]] <- array(NA, dim = c(N[l], J.obs[l], n.rep.max[l]))
     for (i in 1:N[l]) {
       for (j in 1:J.obs[l]) {
-        if (length(p.RE) > 0) {
+        if (length(p.RE) > 0 && length(p.RE[[l]]) > 0) {
           p[[l]][i, j, rep.indx[[l]][[j]]] <- logit.inv(X.p[[l]][j, rep.indx[[l]][[j]], ] %*% as.matrix(alpha[[l]][i, ]) + alpha.star.sites[[l]][i, j, rep.indx[[l]][[j]]])
         } else {
           p[[l]][i, j, rep.indx[[l]][[j]]] <- logit.inv(X.p[[l]][j, rep.indx[[l]][[j]], ] %*% as.matrix(alpha[[l]][i, ]))
@@ -455,7 +458,7 @@ simIntMsOcc <- function(n.data, J.x, J.y, J.obs, n.rep, n.rep.max, N,
   coords.pred <- coords[sites.pred,, drop = FALSE]
   w.obs <- list()
   w.pred <- list()
-  if (sp) {
+  if (sp | factor.model) {
     for (r in 1:p.svc) {
       w.obs[[r]] <- w[[r]][, sites.obs, drop = FALSE]
       w.pred[[r]] <- w[[r]][, sites.pred, drop = FALSE]

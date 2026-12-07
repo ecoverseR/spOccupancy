@@ -32,14 +32,15 @@
 
 # One centered normal variance per loading matrix. Sign orientation preserves
 # this prior and induces a half-normal distribution on each diagonal loading.
-.factorLoadingVariance <- function(priors, n.matrices = 1L, enabled = TRUE) {
+.factorLoadingVariance <- function(priors, n.matrices = 1L, enabled = TRUE,
+                                   arg.name = "priors$lambda.var") {
   if (!"lambda.var" %in% names(priors)) return(rep(1, n.matrices))
-  if (!enabled) stop("priors$lambda.var is only available for factor models")
+  if (!enabled) stop(arg.name, " is only available for factor models")
   value <- priors$lambda.var
   if (!is.numeric(value) || !is.null(dim(value)) ||
       !length(value) %in% c(1L, n.matrices) ||
       any(!is.finite(value)) || any(value <= 0)) {
-    stop("priors$lambda.var must be a positive finite numeric scalar or a vector of length ",
+    stop(arg.name, " must be a positive finite numeric scalar or a vector of length ",
          n.matrices, " (one variance per loading matrix)")
   }
   rep(as.double(value), length.out = n.matrices)

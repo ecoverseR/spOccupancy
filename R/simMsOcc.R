@@ -109,7 +109,8 @@ simMsOcc <- function(J.x, J.y, n.rep, n.rep.max, N, beta, alpha, psi.RE = list()
       stop("error: n.factors must be specified when factor.model = TRUE")
     }
     .validateFactorCount(n.factors, N)
-    var.lambda <- .factorLoadingVariance(list(lambda.var = lambda.var), length(svc.cols))
+    var.lambda <- .factorLoadingVariance(list(lambda.var = lambda.var), length(svc.cols),
+                                         arg.name = "lambda.var")
     q.p.svc <- n.factors * length(svc.cols)
     if (sp) {
       if (!missing(sigma.sq) & !shared.spatial) {

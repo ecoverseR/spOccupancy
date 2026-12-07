@@ -28,7 +28,11 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
   if (class(object) %in% c("lfJSDM", "sfJSDM") && object$q > 0 &&
       !isTRUE(object$shared.spatial) &&
       !identical(object$factor.loadings, "positive-diagonal")) {
-    stop("This fit uses the old fixed-diagonal factor model. Refit with positive diagonal loadings before using updateMCMC().")
+    stop("This model was fit with spOccupancy <= 0.8.2, where the diagonal ",
+         "factor loadings were fixed at 1. Since spOccupancy 0.9.0 they ",
+         "are estimated as positive parameters, so the earlier chains cannot ",
+         "be continued. Refit the model with the current version of ",
+         "spOccupancy before using updateMCMC().")
   }
   if (missing(n.batch)) {
     # if (class(object) %in% c('spPGOcc', 'spMsPGOcc', 'spIntPGOcc', 
@@ -514,6 +518,7 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
       p.occ <- ncol(object$beta.comm.samples)
       cov.model <- object$update$cov.model
       q <- object$q
+      shared.spatial <- isTRUE(object$shared.spatial)
       # Get initial values
       curr.inits <- n.post.one.chain * i
       inits <- list()
@@ -521,13 +526,22 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
       inits$beta.comm <- object$beta.comm.samples[curr.inits, ]
       inits$tau.sq.beta <- object$tau.sq.beta.samples[curr.inits, ]
       inits$beta <- matrix(object$beta.samples[curr.inits, ], N, p.occ)
-      if (cov.model != 'matern') {
-        inits$phi <- object$theta.samples[curr.inits, ]
+      if (shared.spatial) {
+        # theta columns: sigma.sq, phi (, nu). Loadings are fixed at 1.
+        inits$sigma.sq <- object$theta.samples[curr.inits, 'sigma.sq']
+        inits$phi <- object$theta.samples[curr.inits, 'phi']
+        if (cov.model == 'matern') {
+          inits$nu <- object$theta.samples[curr.inits, 'nu']
+        }
       } else {
-        inits$phi <- object$theta.samples[curr.inits, 1:q]
-        inits$nu <- object$theta.samples[curr.inits, (q+1):(q*2)]
+        if (cov.model != 'matern') {
+          inits$phi <- object$theta.samples[curr.inits, ]
+        } else {
+          inits$phi <- object$theta.samples[curr.inits, 1:q]
+          inits$nu <- object$theta.samples[curr.inits, (q+1):(q*2)]
+        }
+        inits$lambda <- matrix(object$lambda.samples[curr.inits, ], N, q)
       }
-      inits$lambda <- matrix(object$lambda.samples[curr.inits, ], N, q)
       if (object$psiRE) {
         inits$sigma.sq.psi <- object$sigma.sq.psi.samples[curr.inits, ]
         inits$beta.star <- t(matrix(object$beta.star.samples[curr.inits, ], 
@@ -556,6 +570,7 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
                              n.neighbors = object$n.neighbors,
                              search.type = object$update$search.type,
                              n.factors = object$q,
+                             shared.spatial = shared.spatial,
                              n.batch = n.batch,
                              batch.length = object$update$batch.length,
                              accept.rate = object$update$accept.rate,
@@ -626,9 +641,11 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
       					         mcmc(a))), autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
       rhat.new$theta <- gelman.diag(mcmc.list(lapply(theta.samples.new, function(a) 
       					      mcmc(a))), autoburnin = FALSE, multivariate = FALSE)$psrf[, 2]
-      rhat.new$lambda.lower.tri <- as.vector(gelman.diag(mcmc.list(lapply(lambda.samples.new, function(a) 
-                                                       mcmc(a[, c(lower.tri(inits$lambda, diag = TRUE))]))),
-        					       autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
+      if (!shared.spatial) {
+        rhat.new$lambda.lower.tri <- as.vector(gelman.diag(mcmc.list(lapply(lambda.samples.new, function(a) 
+                                                         mcmc(a[, c(lower.tri(inits$lambda, diag = TRUE))]))),
+          					         autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
+      }
       if (object$psiRE) {
         rhat.new$sigma.sq.psi <- as.vector(gelman.diag(mcmc.list(lapply(sigma.sq.psi.samples.new, function(a) 
         					      mcmc(a))), autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
@@ -637,7 +654,11 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
       rhat.new$beta.comm <- rep(NA, p.occ)
       rhat.new$tau.sq.beta <- rep(NA, p.occ)
       rhat.new$beta <- rep(NA, p.occ * N)
-      rhat.new$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q, q))
+      if (shared.spatial) {
+        rhat.new$theta <- rep(NA, ifelse(cov.model == 'matern', 3, 2))
+      } else {
+        rhat.new$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q, q))
+      }
       if (object$psiRE > 0) {
         rhat.new$sigma.sq.psi <- rep(NA, ncol(object$sigma.sq.psi.samples))
       }
