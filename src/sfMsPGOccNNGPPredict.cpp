@@ -123,7 +123,7 @@ extern "C" {
         sigmaSqIndx = 0; phiIndx = 1;
       } else{
           nTheta = 3; //sigmaSq, phi, nu
-          sigmaSqIndx = 0; phiIndx = 2; nuIndx = 2;
+          sigmaSqIndx = 0; phiIndx = 1; nuIndx = 2;
         }
 
     }
