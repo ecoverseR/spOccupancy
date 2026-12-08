@@ -103,6 +103,18 @@ model fitted values, and the \code{predict} function for predicting occupancy an
 across an area of interest.
 }
 
+\section{Parallel computing}{
+Spatial models can use multiple OpenMP threads within each chain through the
+\code{n.omp.threads} argument. These threads call the linear algebra library
+(BLAS/LAPACK) that R uses at the same time, so that library must be safe to
+call from multiple threads. The default BLAS that ships with R is safe, as are
+most standard installations of optimized libraries. Some custom builds of
+OpenBLAS are not (see the OpenBLAS documentation at
+\url{https://github.com/OpenMathLib/OpenBLAS}). If you are unsure which library
+R uses, or results with \code{n.omp.threads > 1} look unusual or fail with
+linear algebra errors, use \code{n.omp.threads = 1}.
+}
+
 \references{
 
   Doser, J. W., Finley, A. O., Kery, M., & Zipkin, E. F. (2022). 

@@ -268,6 +268,7 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
   N <- dim(y)[1]
   # Number of latent factors
   q <- n.factors
+  .validateFactorCount(q, N)
   # Number of occupancy parameters 
   p.occ <- ncol(X)
   # Number of occupancy random effect parameters
@@ -380,6 +381,7 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     priors <- list()
   }
   names(priors) <- tolower(names(priors))
+  var.lambda <- .factorLoadingVariance(priors, p.svc)
 
   # beta.comm -----------------------
   if ("beta.comm.normal" %in% names(priors)) {
@@ -594,7 +596,7 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       	   q.p.svc, ", a matrix with ", q, " rows and ", p.svc, 
 	   " columns, or a vector of length 1 with elements corresponding to nus' lower bound for each latent factor and spatially-varying coefficient", sep = ""))
     }
-    if (length(nu.b) != q & length(nu.b) != 1) {
+    if (length(nu.b) != q.p.svc & length(nu.b) != 1) {
       stop(paste("error: nu.unif[[2]] must be a vector of length ", 
       	   q.p.svc, ", a matrix with ", q, " rows and ", p.svc, 
 	   " columns, or a vector of length 1 with elements corresponding to nus' upper bound for each latent factor and spatially-varying coefficient", sep = ""))
@@ -901,32 +903,21 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
   #        svc, then factor within svc, then species within factor.
   if ("lambda" %in% names(inits)) {
     lambda.inits <- inits[["lambda"]]
-    if (!is.list(lambda.inits)) {
+    if (!is.list(lambda.inits) || length(lambda.inits) != p.svc) {
       stop(paste("error: initial values for lambda must be a list comprised of ", 
 		 p.svc, " matrices, each with dimensions ", N, " x ", q, sep = ""))
     }
     for (i in 1:p.svc) {
-      if (nrow(lambda.inits[[i]]) != N | ncol(lambda.inits[[i]]) != q) {
-        stop(paste("error: initial values for lambda[[", i, 
-		   "]] must be a matrix with dimensions ", N, " x ", q, sep = ""))
-      }
-      if (!all.equal(diag(lambda.inits[[i]]), rep(1, q))) {
-        stop("error: diagonal of inits$lambda[[", i, "]] matrix must be all 1s")
-      }
-      if (sum(lambda.inits[[i]][upper.tri(lambda.inits[[i]])]) != 0) {
-        stop("error: upper triangle of inits$lambda[[", i, "]] must be all 0s")
-      }
+      .validateFactorLoadings(lambda.inits[[i]], N, q, paste0("inits$lambda[[", i, "]]"))
     }
     lambda.inits <- unlist(lambda.inits)
   } else {
     lambda.inits <- list()
     for (i in 1:p.svc) {
-      lambda.inits[[i]] <- matrix(0, N, q)
-      diag(lambda.inits[[i]]) <- 1
-      lambda.inits[[i]][lower.tri(lambda.inits[[i]])] <- rnorm(sum(lower.tri(lambda.inits[[i]])))
+      lambda.inits[[i]] <- .initialFactorLoadings(N, q, var.lambda[i])
     }
     if (verbose) {
-      message("lambda is not specified in initial values.\nSetting initial values of the lower triangle to random values from a standard normal\n")
+      message("lambda is not specified in initial values.\nDrawing initial loadings from their specified priors.\n")
     }
     lambda.inits <- unlist(lambda.inits)
   }
@@ -1119,9 +1110,10 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     theta.names <- paste(rep(theta.names, times = p.svc), 
       		   rep(x.w.names, each = q), sep = '-')
   } else {
-    theta.names <- paste(rep(c('phi', 'nu'), each = q), 1:q, sep = '-')
-    theta.names <- paste(rep(theta.names, times = p.svc), 
-      		   rep(x.w.names, each = 2 * q), sep = '-')
+    # Native samples store all phi values, then all nu values, across SVCs.
+    theta.names <- paste(rep(c("phi", "nu"), each = q * p.svc),
+                         rep(seq_len(q), 2 * p.svc),
+                         rep(rep(x.w.names, each = q), 2), sep = "-")
   } 
 
   if (!NNGP) {
@@ -1267,9 +1259,7 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
         alpha.inits <- c(alpha.inits)
         lambda.inits <- list()
         for (j in 1:p.svc) {
-          lambda.inits[[j]] <- matrix(0, N, q)
-          diag(lambda.inits[[j]]) <- 1
-          lambda.inits[[j]][lower.tri(lambda.inits[[j]])] <- rnorm(sum(lower.tri(lambda.inits[[j]])))
+          lambda.inits[[j]] <- .initialFactorLoadings(N, q, var.lambda[j])
         }
         lambda.inits <- unlist(lambda.inits)
         phi.inits <- runif(q.p.svc, phi.a, phi.b)
@@ -1310,7 +1300,7 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
                             sigma.sq.p.a, sigma.sq.p.b, 
                             tuning.c, cov.model.indx, n.batch, 
                             batch.length, accept.rate, n.omp.threads, verbose, n.report, 
-                            samples.info, chain.info)
+                            samples.info, chain.info, var.lambda)
       chain.info[1] <- chain.info[1] + 1
     }
     # Calculate R-Hat ---------------
@@ -1341,9 +1331,9 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       out$rhat$lambda.lower.tri <- list()
       for (j in 1:p.svc) {
         lambda.mat <- matrix(0, N, q)
-        indx <- (((j - 1) * N * q + 1):(j * N * q))[c(lower.tri(lambda.mat))]
+        indx <- (((j - 1) * N * q + 1):(j * N * q))[c(lower.tri(lambda.mat, diag = TRUE))]
         out$rhat$lambda.lower.tri[[j]] <- as.vector(gelman.diag(mcmc.list(lapply(out.tmp, function(a) 
-          					       mcmc(t(a$lambda.samples[indx, ])))), 
+                                                       mcmc(t(a$lambda.samples[indx, , drop = FALSE])))),
           					       autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
       }
       if (p.det.re > 0) {
@@ -1364,6 +1354,7 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       out$rhat$beta <- rep(NA, p.occ * N)
       out$rhat$alpha <- rep(NA, p.det * N)
       out$rhat$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q.p.svc, q.p.svc))
+      out$rhat$lambda.lower.tri <- rep(list(rep(NA, sum(lower.tri(matrix(0, N, q), diag = TRUE)))), p.svc)
       if (p.det.re > 0) {
         out$rhat$sigma.sq.p <- rep(NA, p.det.re)
       }
@@ -1506,6 +1497,8 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     out$svc.cols <- svc.cols
     out$n.neighbors <- n.neighbors
     out$q <- q
+    out$factor.loadings <- "positive-diagonal"
+    out$lambda.var <- var.lambda
     out$n.post <- n.post.samples
     out$n.thin <- n.thin
     out$n.burn <- n.burn

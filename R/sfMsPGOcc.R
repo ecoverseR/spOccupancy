@@ -257,6 +257,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
   N <- dim(y)[1]
   # Number of latent factors
   q <- n.factors
+  .validateFactorCount(q, N)
   # Number of occupancy parameters 
   p.occ <- ncol(X)
   # Number of occupancy random effect parameters
@@ -357,6 +358,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     priors <- list()
   }
   names(priors) <- tolower(names(priors))
+  var.lambda <- .factorLoadingVariance(priors)
 
   # beta.comm -----------------------
   if ("beta.comm.normal" %in% names(priors)) {
@@ -950,26 +952,11 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
   #        factor, then species within factor. 
   if ("lambda" %in% names(inits)) {
     lambda.inits <- inits[["lambda"]]
-    if (!is.matrix(lambda.inits)) {
-      stop(paste("error: initial values for lambda must be a matrix with dimensions ",
-		 N, " x ", q, sep = ""))
-    }
-    if (nrow(lambda.inits) != N | ncol(lambda.inits) != q) {
-      stop(paste("error: initial values for lambda must be a matrix with dimensions ",
-		 N, " x ", q, sep = ""))
-    }
-    if (!all.equal(diag(lambda.inits), rep(1, q))) {
-      stop("error: diagonal of inits$lambda matrix must be all 1s")
-    }
-    if (sum(lambda.inits[upper.tri(lambda.inits)]) != 0) {
-      stop("error: upper triangle of inits$lambda must be all 0s")
-    }
+    .validateFactorLoadings(lambda.inits, N, q, "inits$lambda")
   } else {
-    lambda.inits <- matrix(0, N, q)
-    diag(lambda.inits) <- 1
-    lambda.inits[lower.tri(lambda.inits)] <- 0
+    lambda.inits <- .initialFactorLoadings(N, q, var.lambda)
     if (verbose) {
-      message("lambda is not specified in initial values.\nSetting initial values of the lower triangle to 0\n")
+      message("lambda is not specified in initial values.\nDrawing initial loadings from their specified priors.\n")
     }
     # lambda.inits are organized by factor, then by species. This is necessary for working
     # with dgemv.  
@@ -1020,8 +1007,18 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       }
     }
     beta.star.indx <- rep(0:(p.occ.re - 1), n.occ.re.long)
-    beta.star.inits <- rnorm(n.occ.re, 0, sqrt(sigma.sq.psi.inits[beta.star.indx + 1]))
-    beta.star.inits <- rep(beta.star.inits, N)
+    if ("beta.star" %in% names(inits)) {
+      beta.star.inits <- inits$beta.star
+      if (!is.matrix(beta.star.inits) || !is.numeric(beta.star.inits) ||
+          !identical(dim(beta.star.inits), as.integer(c(N, n.occ.re))) ||
+          any(!is.finite(beta.star.inits))) {
+        stop("error: inits$beta.star must be a finite N x n.occ.re matrix")
+      }
+      beta.star.inits <- c(t(beta.star.inits))
+    } else {
+      beta.star.inits <- rnorm(n.occ.re, 0, sqrt(sigma.sq.psi.inits[beta.star.indx + 1]))
+      beta.star.inits <- rep(beta.star.inits, N)
+    }
   } else {
     sigma.sq.psi.inits <- 0
     beta.star.indx <- 0
@@ -1052,13 +1049,33 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       }
     }
     alpha.star.indx <- rep(0:(p.det.re - 1), n.det.re.long)
-    alpha.star.inits <- rnorm(n.det.re, 0, sqrt(sigma.sq.p.inits[alpha.star.indx + 1]))
-    alpha.star.inits <- rep(alpha.star.inits, N)
+    if ("alpha.star" %in% names(inits)) {
+      alpha.star.inits <- inits$alpha.star
+      if (!is.matrix(alpha.star.inits) || !is.numeric(alpha.star.inits) ||
+          !identical(dim(alpha.star.inits), as.integer(c(N, n.det.re))) ||
+          any(!is.finite(alpha.star.inits))) {
+        stop("error: inits$alpha.star must be a finite N x n.det.re matrix")
+      }
+      alpha.star.inits <- c(t(alpha.star.inits))
+    } else {
+      alpha.star.inits <- rnorm(n.det.re, 0, sqrt(sigma.sq.p.inits[alpha.star.indx + 1]))
+      alpha.star.inits <- rep(alpha.star.inits, N)
+    }
   } else {
     sigma.sq.p.inits <- 0
     alpha.star.indx <- 0
     alpha.star.inits <- 0
   }
+
+  # Factor scores are supplied in the original coordinate-row order, not the
+  # observation-site order when several sites share a grid cell.
+  if ("w" %in% names(inits)) {
+    .validateFactorScores(inits$w, q, J.w)
+    w.inits <- inits$w[, ord, drop = FALSE]
+  } else {
+    w.inits <- matrix(0, q, J.w)
+  }
+  storage.mode(w.inits) <- "double"
 
   # Should initial values be fixed --
   if ("fix" %in% names(inits)) {
@@ -1264,10 +1281,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
           alpha.inits <- matrix(rnorm(N * p.det, alpha.comm.inits, 
                                       sqrt(tau.sq.alpha.inits)), N, p.det)
           alpha.inits <- c(alpha.inits)
-          lambda.inits <- matrix(0, N, q)
-          diag(lambda.inits) <- 1
-          lambda.inits[lower.tri(lambda.inits)] <- rnorm(sum(lower.tri(lambda.inits)))
-          lambda.inits <- c(lambda.inits)
+          lambda.inits <- c(.initialFactorLoadings(N, q, var.lambda))
           phi.inits <- runif(q, phi.a, phi.b)
           if (cov.model == 'matern') {
             nu.inits <- runif(q, nu.a, nu.b)
@@ -1305,7 +1319,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
                               sigma.sq.p.a, sigma.sq.p.b, 
                               tuning.c, cov.model.indx, n.batch, 
                               batch.length, accept.rate, n.omp.threads, verbose, n.report, 
-                              samples.info, chain.info, tau.sq.ig, grid.index.c)
+                              samples.info, chain.info, tau.sq.ig, grid.index.c, var.lambda, w.inits)
         chain.info[1] <- chain.info[1] + 1
       }
       # Calculate R-Hat ---------------
@@ -1339,7 +1353,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
 	}
         lambda.mat <- matrix(lambda.inits, N, q)
         out$rhat$lambda.lower.tri <- as.vector(gelman.diag(mcmc.list(lapply(out.tmp, function(a) 
-          					       mcmc(t(a$lambda.samples[c(lower.tri(lambda.mat)), ])))), 
+                                                       mcmc(t(a$lambda.samples[c(lower.tri(lambda.mat, diag = TRUE)), , drop = FALSE])))),
           					       autoburnin = FALSE, multivariate = FALSE)$psrf[, 2])
         if (p.det.re > 0) {
           out$rhat$sigma.sq.p <- as.vector(gelman.diag(mcmc.list(lapply(out.tmp, function(a) 
@@ -1359,6 +1373,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
         out$rhat$beta <- rep(NA, p.occ * N)
         out$rhat$alpha <- rep(NA, p.det * N)
         out$rhat$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q, q))
+        out$rhat$lambda.lower.tri <- rep(NA, sum(lower.tri(matrix(0, N, q), diag = TRUE)))
         if (p.det.re > 0) {
           out$rhat$sigma.sq.p <- rep(NA, p.det.re)
         }
@@ -1491,6 +1506,8 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       out$cov.model.indx <- cov.model.indx
       out$n.neighbors <- n.neighbors
       out$q <- q
+      out$factor.loadings <- "positive-diagonal"
+      out$lambda.var <- var.lambda
       out$n.post <- n.post.samples
       out$n.thin <- n.thin
       out$n.burn <- n.burn
@@ -1535,7 +1552,8 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
           y.0 <- c(y.big[, curr.set, , drop = FALSE])
           y.0 <- y.0[!is.na(y.0)]
         }
-        z.inits.fit <- z.inits[, -curr.set]
+        z.inits.fit <- z.inits[, -curr.set, drop = FALSE]
+        w.inits.fit <- w.inits[, -curr.set.small, drop = FALSE]
         y.big.fit <- y.big[, -curr.set, , drop = FALSE]
         y.big.0 <- y.big[, curr.set, , drop = FALSE]
         X.p.fit <- X.p[y.indx, , drop = FALSE]
@@ -1610,12 +1628,12 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
 	}
 
         if (!binom) {
-          z.long.indx.fit <- rep(1:J.fit, dim(y.big.fit)[2])
-          z.long.indx.fit <- z.long.indx.fit[!is.na(c(y.big.fit))]
+          z.long.indx.fit <- rep(1:J.fit, dim(y.big.fit)[3])
+          z.long.indx.fit <- z.long.indx.fit[!is.na(c(y.big.fit[1, , ]))]
           # Subtract 1 for indices in C
           z.long.indx.fit <- z.long.indx.fit - 1
-          z.0.long.indx <- rep(1:J.0, dim(y.big.0)[2])
-          z.0.long.indx <- z.0.long.indx[!is.na(c(y.big.0))]
+          z.0.long.indx <- rep(1:J.0, dim(y.big.0)[3])
+          z.0.long.indx <- z.0.long.indx[!is.na(c(y.big.0[1, , ]))]
 	  # Don't subtract 1 for z.0.long.indx since its used in R only 
         } else {
           z.long.indx.fit <- 0:(J.fit - 1)
@@ -1644,6 +1662,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
         u.indx.lu.fit <- indx$u.indx.lu
         ui.indx.fit <- indx$ui.indx
 
+        storage.mode(w.inits.fit) <- "double"
         storage.mode(y.fit) <- "double"
         storage.mode(z.inits.fit) <- "double"
         storage.mode(X.p.fit) <- "double"
@@ -1696,7 +1715,8 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
 		       sigma.sq.p.a, sigma.sq.p.b, 
 		       tuning.c, cov.model.indx, n.batch, 
         	       batch.length, accept.rate, n.omp.threads.fit, verbose.fit, n.report, 
-        	       samples.info, chain.info, tau.sq.ig, grid.fit.c)
+                       samples.info, chain.info, tau.sq.ig, grid.fit.c, var.lambda,
+                       w.inits.fit)
 
         if (is.null(sp.names)) {
           sp.names <- paste('sp', 1:N, sep = '')
@@ -1718,7 +1738,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
 				rep(1:n.factors, each = N), sep = '-')
         out.fit$lambda.samples <- mcmc(t(out.fit$lambda.samples))
         colnames(out.fit$lambda.samples) <- loadings.names
-        out.fit$w.samples <- array(out.fit$w.samples, dim = c(q, J, n.post.samples))
+        out.fit$w.samples <- array(out.fit$w.samples, dim = c(q, J.w.fit, n.post.samples))
         out.fit$w.samples <- aperm(out.fit$w.samples, c(3, 1, 2))
         out.fit$X <- X.fit
         out.fit$y <- y.big.fit
@@ -1728,6 +1748,8 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
         out.fit$type <- "NNGP"
         out.fit$n.neighbors <- n.neighbors
         out.fit$q <- q
+        out.fit$factor.loadings <- "positive-diagonal"
+        out.fit$lambda.var <- var.lambda
         out.fit$coords <- coords.fit
         out.fit$cov.model.indx <- cov.model.indx
         out.fit$n.post <- n.post.samples

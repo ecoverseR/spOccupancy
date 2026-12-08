@@ -26,6 +26,29 @@
     for(int i = 0; i < n; i++)
       a[i] = 1.0;
   }
+
+  // Fold an unrestricted Gaussian loading draw onto positive diagonals.
+  // Flip the whole loading column and its factor together: this preserves
+  // Lambda * w and the centered Gaussian factor and loading priors. With
+  // symmetric normal working priors, the identified diagonal prior is half-normal.
+  // lambda is nSpecies x nFactors; w stores nFactors consecutive scores per site.
+  void orientFactorLoadings(double *lambda, double *w, int nSpecies,
+                            int nFactors, int nSites){
+    for (int k = 0; k < nFactors; k++) {
+      double diagonal = lambda[k * nSpecies + k];
+      if (!R_FINITE(diagonal) || diagonal == 0.0) {
+        Rf_error("factor loading diagonal must be finite and nonzero before sign alignment");
+      }
+      if (diagonal < 0.0) {
+        for (int i = 0; i < nSpecies; i++) {
+          lambda[k * nSpecies + i] = -lambda[k * nSpecies + i];
+        }
+        for (int j = 0; j < nSites; j++) {
+          w[j * nFactors + k] = -w[j * nFactors + k];
+        }
+      }
+    }
+  }
   
   void mvrnorm(double *des, double *mu, double *cholCov, int dim){
     

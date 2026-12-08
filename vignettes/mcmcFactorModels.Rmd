@@ -1,7 +1,7 @@
 ---
 title: "MCMC samplers for joint species distribution models in spOccupancy"
 author: "Jeffrey W. Doser"
-date: "2022 (last update: July 19, 2023)"
+date: "2022 (last update: December 8, 2026)"
 output: 
   bookdown::pdf_document2:
     toc: true
@@ -115,7 +115,7 @@ where $\pi_{i, j, k}$ is the probability of detecting species $i$ at site $j$ du
 
 where $\bm{\mu_{\alpha}}$ is a vector of community-level mean effects for each detection covariate effect (including the intercept) and $\bm{T}_{\alpha}$ is a diagonal matrix with diagonal elements $\bm{\tau}^2_{\alpha}$ that represent the variability of each detection covariate effect among species in the community.
 
-We assume normal priors for community-level mean parameters and inverse-Gamma priors for community-level variance parameters. Identifiability of the latent spatial factors requires additional constraints [@hogan2004bayesian]. Following @taylor2019spatial, we set all elements in the upper triangle of the factor loadings matrix $\bm{\Lambda}$ equal to 0 and its diagonal elements equal to 1. We additionally fix the spatial variance parameters $\sigma^2_{r}$ of each latent spatial processes to 1. We assign standard normal priors for all lower triangular elements in $\bm{\Lambda}$ and assign each spatial range parameter $\phi_{r}$ an independent uniform prior.
+We assume normal priors for community-level mean parameters and inverse-Gamma priors for community-level variance parameters. Identifiability of the latent spatial factors requires additional constraints [@hogan2004bayesian]. For the positive-diagonal factor parameterization, we set all elements in the upper triangle of the factor loadings matrix $\bm{\Lambda}$ equal to 0 and estimate strictly positive diagonal elements with independent half-normal priors (centered normal distributions restricted to positive values). We additionally fix the spatial variance parameters $\sigma^2_{r}$ of each latent spatial processes to 1. We assign centered normal priors with the same specified variance for all strictly lower triangular elements in $\bm{\Lambda}$ and assign each spatial range parameter $\phi_{r}$ an independent uniform prior.
 
 ## Gibbs sampler {#sfMsPGOccSampler}
 
@@ -215,7 +215,7 @@ where $\textbf{b}_r(\bm{s}_1) = \bm{0}$ for all $r = 1, \dots, q$. Further, we h
 (\#eq:fNNGP)
 \end{equation}
 
-where $f_r(\bm{s}_1) = 0$ for all $r = 1, \dots, q$. For any two locations $\bm{s}_1$ and $\bm{s}_2$, if $\bm{s}_1 \in N(\bm{s}_2)$ and is the $l^{\text{th}}$ member of $N(\bm{s}_2)$, then define $b_r(\bm{s}_2, \bm{s}_1)$ as the $l^{\text{th}}$ entry of $\textbf{b}_r(\bm{s}_2)$. Let $U(\bm{s}_1) = \{\bm{s}_2 \in S \mid \bm{s}_1 \in N(\bm{s}_2)\}$ be the collection of locations $\bm{s}_2$ for which $\bm{s}_1$ is a neighbor, where $S$ is the set of all $J$ spatial locations. For every $\bm{s}_2 \in U(\bm{s}_1)$, define $a_r(\bm{s}_2, \bm{s}_1) = \text{w}_r(\bm{s}_2) - \sum_{\bm{s} \in N(\bm{s}_2), \bm{s} \neq \bm{s}_2} \text{w}_r(\bm{s})b_r(\bm{s}_2, \bm{s})$. Extending this to matrix notation, let $\bm{B}(\bm{s}_j)$ be a $q \times mq$ block matrix, with each $q \times q$ diagonal block containing the elements of $\bm{b}_r(\bm{s}_j)$ for each of the $r = 1, \dots q$ spatial factors for each of the specific $m$ neighbors. Let $\bm{F}(\bm{s}_j)$ be a $q \times q$ diagonal matrix with diagonal elements of $f_r(\bm{s}_j)$. Let $\bm{a}(\bm{s}, \bm{s}_j)$ contain the values $a_r(\bm{s}, \bm{s}_j)$ for each of the $r = 1, \dots, q$ latent factors. Using this notation, the full conditional for $\textbf{w}(\bm{s}_j)$ is
+where $f_r(\bm{s}_1) = 1$ for all $r = 1, \dots, q$. For any two locations $\bm{s}_1$ and $\bm{s}_2$, if $\bm{s}_1 \in N(\bm{s}_2)$ and is the $l^{\text{th}}$ member of $N(\bm{s}_2)$, then define $b_r(\bm{s}_2, \bm{s}_1)$ as the $l^{\text{th}}$ entry of $\textbf{b}_r(\bm{s}_2)$. Let $U(\bm{s}_1) = \{\bm{s}_2 \in S \mid \bm{s}_1 \in N(\bm{s}_2)\}$ be the collection of locations $\bm{s}_2$ for which $\bm{s}_1$ is a neighbor, where $S$ is the set of all $J$ spatial locations. For every $\bm{s}_2 \in U(\bm{s}_1)$, define $a_r(\bm{s}_2, \bm{s}_1) = \text{w}_r(\bm{s}_2) - \sum_{\bm{s} \in N(\bm{s}_2), \bm{s} \neq \bm{s}_1} \text{w}_r(\bm{s})b_r(\bm{s}_2, \bm{s})$. Extending this to matrix notation, let $\bm{B}(\bm{s}_j)$ be a $q \times mq$ block matrix, with each $q \times q$ diagonal block containing the elements of $\bm{b}_r(\bm{s}_j)$ for each of the $r = 1, \dots q$ spatial factors for each of the specific $m$ neighbors. Let $\bm{F}(\bm{s}_j)$ be a $q \times q$ diagonal matrix with diagonal elements of $f_r(\bm{s}_j)$. Let $\bm{a}(\bm{s}, \bm{s}_j)$ contain the values $a_r(\bm{s}, \bm{s}_j)$ for each of the $r = 1, \dots, q$ latent factors. Using this notation, the full conditional for $\textbf{w}(\bm{s}_j)$ is
 
 \begin{equation}
   \begin{array}{c}
@@ -231,16 +231,16 @@ where $\textbf{w}(N(\bm{s}_j))$ is a stacked $mq \times 1$ vector of the $m$ rea
 
 ### Update latent spatial factor loadings ($\bm{\Lambda}$)
 
-Recall we set all diagonal elements of $\bm{\Lambda}$ to 1 and all upper triangular elements equal to 0 in order to ensure identifiability of the latent spatial factors. Given this requirement, let $q_i = \text{min}\{i - 1, q\}$ for $2 \leq i \leq N$, and let $\tilde{\bm{\lambda}}_i = (\lambda_{i, 1}, \dots, \lambda_{i, q_i})^\top$ be the vector representing the unrestricted elements in the $i^{\text{th}}$ row of $\bm{\Lambda}$. Define $\textbf{W}$ as the $J \times q$ matrix of latent spatial factors, and let $\textbf{W}_{1:i}$ be the first $i$ columns of \textbf{W}. Using this notation, the full conditional density for $\tilde{\bm{\lambda}}_i$ is $N_q(\bm{\Omega}_{\tilde{\bm{\lambda}}_i}\bm{\mu}_{\tilde{\bm{\lambda}}_i}, \bm{\Omega}_{\tilde{\bm{\lambda}}_i})$, where
+Recall we fix the factor variances at one and all elements above the diagonal of $\bm{\Lambda}$ at zero. We assign independent half-normal priors of scale $\sqrt{c}$ to the diagonal loadings and independent $N(0,c)$ priors to the entries strictly below the diagonal. For sampling, we use an unrestricted normal working prior for every estimated loading, including the diagonal. For each species $i=1,\ldots,N$, let $q_i=\min\{i,q\}$ and let $\tilde{\bm{\lambda}}_i$ contain the first $q_i$ entries of row $i$. Define $\textbf{W}_i$ as the first $q_i$ columns of the $J\times q$ factor matrix, and let $\bm{o}_i$ contain all terms in the linear predictor other than this factor contribution. With $\bm{\kappa}_i=\bm{z}_i-0.5\bm{1}_J$ and $\bm{S}_{i,\beta}$ the $J \times J$ diagonal matrix of $\pg$ auxiliary variables for species $i$, we sample $\tilde{\bm{\lambda}}_i$ from its full conditional $N_{q_i}(\bm{m}_i,\bm{V}_i)$, where
 
 \begin{align}
- \bm{\mu}_{\tilde{\bm{\lambda}}_i} &= \left\{ \begin{matrix}  \textbf{W}_{1:(i-1)}^\top\bm{S}_{i, \beta}(\bm{S}_{i, \beta}^{-1}(\bm{z}_i - 0.5\bm{1}_J) - \bm{X}_i^\top\bm{\beta}_i - \dot{\textbf{w}}_i)\hfill &\text{ if }&2\leq i\leq q  \\ 
- \textbf{W}^\top\bm{S}_{i, \beta}(\bm{S}_{i, \beta}^{-1}(\bm{z}_i - 0.5\bm{1}_J) - \bm{X}_i^\top\bm{\beta}_i)\hfill &\text{ if }&i > q  \end{matrix}\right.,\text{ and} \\ 
- \bm{\Omega}_{\tilde{\bm{\lambda}}_i} &= \left\{ \begin{matrix} (\textbf{W}_{1:(i - 1)}^\top\bm{S}_{i, \beta}\textbf{W}_{1:(i - 1)} + I_{i - 1})^{-1} \hfill &\text{ if }&2\leq i \leq q \\
- (\textbf{W}^\top\bm{S}_{i, \beta}\textbf{W} + I_{q})^{-1} \hfill &\text{ if }&i > q \end{matrix}\right.,
+\bm{V}_i &= (\textbf{W}_i^\top\bm{S}_{i,\beta}\textbf{W}_i+c^{-1}\bm{I}_{q_i})^{-1}, \\
+\bm{m}_i &= \bm{V}_i\textbf{W}_i^\top(\bm{\kappa}_i-\bm{S}_{i,\beta}\bm{o}_i).
 \end{align}
 
-where $\bm{S}_{i, \beta}$ is a $J \times J$ matrix with diagonal elements consisting of the latent $\pg$ auxiliary variables for species $i$, $\dot{\textbf{w}}_i$ is the $i^{\text{th}}$ column of $\textbf{W}$, and $\bm{X}_i^{\top}$ is an $N \times p_{\psi}$ matrix of spatially-varying covariates for species $i$ (which we assume are equivalent for all $i$ species).
+After updating all loading rows, we set $s_r=\operatorname{sign}(\lambda_{rr})$ for each factor and jointly transform $\lambda_{ir}\leftarrow s_r\lambda_{ir}$ for every species and $\text{w}_r(\bm{s}_j)\leftarrow s_r\text{w}_r(\bm{s}_j)$ for every location. This transformation preserves every loading-factor product, the likelihood, and the centered Gaussian working priors. Every update in the Gibbs sampler is equivariant under these joint sign changes: because the NNGP priors for the factors are symmetric about zero, the full conditional for $\textbf{w}(\bm{s}_j)$ given the sign-changed loadings is the sign-changed version of the original full conditional, and all other updates depend on the loadings and factors only through the products $\bm{\lambda}_i^\top\textbf{w}(\bm{s}_j)$. Folding the draws onto positive diagonals therefore yields a sampler whose stationary distribution is the posterior under the half-normal diagonal priors. Note that taking absolute values of the diagonal elements alone would not preserve the model. Following the sign transformation, we recompute the species-specific factor contributions $\text{w}^*_i(\bm{s}_j)$.
+
+The nonspatial factor models use exactly this loading update and sign transformation with independent $N(0,1)$ factor scores. The spatial models retain unit-scale parent-GP correlation functions and their NNGP approximations. No rescaling of the scores is performed.
 
 ### Update spatial range parameters ($\bm{\phi}$)
 
@@ -313,7 +313,7 @@ where $p_{i, j, k}$ is the probability of detecting species $i$ at site $j$ duri
 
 where $\bm{\mu_{\alpha}}$ is a vector of community-level mean effects for each detection covariate effect (including the intercept) and $\bm{T}_{\alpha}$ is a diagonal matrix with diagonal elements $\bm{\tau}^2_{\alpha}$ that represent the variability of each detection covariate effect among species in the community.
 
-We assign multivariate normal priors for the community-level occurrence ($\bm{\mu_{\beta}}$) and detection ($\bm{\mu_{\alpha}}$) means, and assign independent inverse-Gamma priors on the community-level occurrence ($\tau^2_{\beta}$) and detection ($\tau^2_{\alpha}$) variance parameters. To ensure identifiability of the latent factors, we set all elements in the upper triangle of the factor loadings matrix $\bm{\Lambda}$ equal to 0 and its diagonal elements equal to 1. Analogous to the spatial factor multi-species occupancy model, we introduce $\pg$ auxiliary variables for both the occurrence and detection components of the model to induce a Gibbs update for the species-specific occurrence and detection random effects.
+We assign multivariate normal priors for the community-level occurrence ($\bm{\mu_{\beta}}$) and detection ($\bm{\mu_{\alpha}}$) means, and assign independent inverse-Gamma priors on the community-level occurrence ($\tau^2_{\beta}$) and detection ($\tau^2_{\alpha}$) variance parameters. To ensure identifiability of the latent factors, we set all elements in the upper triangle of the factor loadings matrix $\bm{\Lambda}$ equal to 0 and estimate strictly positive diagonal elements with independent half-normal priors (centered normal distributions restricted to positive values). Analogous to the spatial factor multi-species occupancy model, we introduce $\pg$ auxiliary variables for both the occurrence and detection components of the model to induce a Gibbs update for the species-specific occurrence and detection random effects.
 
 ## Gibbs sampler {#lfMsPGOccSampler}
 
@@ -366,7 +366,7 @@ We model each $r = 1, \dots, q$ independent spatial process $\text{w}_r(\bm{s}_j
     \text{w}_r(\bm{s}_j) \sim N(\bm{0}, \tilde{\bm{C}}_r(\bm{\theta}_r)),
 \end{equation}
 
-where $\tilde{\bm{C}}_r(\bm{\theta}_r)$ is the NNGP-derived covariance matrix for the $r^{\text{th}}$ spatial process. The vector $\bm{\theta}_r$ consists of parameters governing the spatial process according to a spatial correlation function [@banerjee2014hierarchical]. For many correlation functions (e.g., exponential, spherical, Gaussian), $\bm{\theta}_r$ includes a spatial variance parameter, $\sigma^2_r$, and a spatial range parameter, $\phi_r$, while the Mat\'ern correlation function includes an additional spatial smoothness parameter, $\nu_r$.
+where $\tilde{\bm{C}}_r(\bm{\theta}_r)$ is the NNGP-derived covariance matrix for the $r^{\text{th}}$ spatial process. The vector $\bm{\theta}_r$ consists of parameters governing the spatial process according to a spatial correlation function [@banerjee2014hierarchical]. For many correlation functions (e.g., exponential, spherical, Gaussian), $\bm{\theta}_r$ includes a spatial variance parameter, $\sigma^2_r$, and a spatial range parameter, $\phi_r$, while the Mat\'ern correlation function includes an additional spatial smoothness parameter, $\nu_r$. As in the spatial factor multi-species occupancy model, we fix each spatial variance $\sigma^2_r$ to 1 and constrain $\bm{\Lambda}$ to have zeros in its upper triangle and strictly positive diagonal elements to ensure identifiability.
 
 We assume all species-specific parameters ($\beta_{i, t}$ for all $t = 1, \dots, p_{\psi}$) arise from community-level distributions [@dorazio2005; @gelfand2005modelling]. Specifically, we assign a normal prior with mean and variance hyperparameters that represent the community-level average and variance among species-specific effects across the community, respectively. For example, we model the non-spatial component of the species-specific occurrence intercept, $\beta_{i, 1}$, following
 

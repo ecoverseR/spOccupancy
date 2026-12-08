@@ -123,7 +123,7 @@ extern "C" {
         sigmaSqIndx = 0; phiIndx = 1;
       } else{
           nTheta = 3; //sigmaSq, phi, nu
-          sigmaSqIndx = 0; phiIndx = 2; nuIndx = 2;
+          sigmaSqIndx = 0; phiIndx = 1; nuIndx = 2;
         }
 
     }
@@ -180,7 +180,9 @@ extern "C" {
       #endif
     }
 
-    int vIndx = -1;
+    // Each sample owns a distinct pre-generated normal draw. Advance this
+    // offset only between parallel loops, preserving the serial RNG order.
+    int vIndx = 0;
     double *wV = (double *) R_alloc(Jw0q*nSamples, sizeof(double));
 
     GetRNGstate();
@@ -232,15 +234,11 @@ extern "C" {
 	      d += tmp_m[threadID*m+k]*w[s*Jwq+nnIndx0[j+Jw0*k] * q + ll];
 	    }
 
-	    #ifdef _OPENMP
-            #pragma omp atomic
-            #endif   
-	    vIndx++;
-
-	    w0[s * Jw0q + j * q + ll] = sqrt(sigmaSq - F77_NAME(ddot)(&m, &tmp_m[threadID*m], &inc, &c[threadID*m], &inc))*wV[vIndx] + d;
+	    w0[s * Jw0q + j * q + ll] = sqrt(sigmaSq - F77_NAME(ddot)(&m, &tmp_m[threadID*m], &inc, &c[threadID*m], &inc))*wV[vIndx + s] + d;
 	  }
 
         } // sample
+        if (sites0Sampled[j] == 0) vIndx += nSamples;
       } // factor
 
       if(verbose){

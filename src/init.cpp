@@ -19,11 +19,11 @@ static const R_CallMethodDef CallEntries[] = {
     {"intPGOcc", (DL_FUNC) &intPGOcc, 45},
     {"spIntPGOcc", (DL_FUNC) &spIntPGOcc, 59},
     {"spIntPGOccNNGP", (DL_FUNC) &spIntPGOccNNGP, 65},
-    {"lfMsPGOcc", (DL_FUNC) &lfMsPGOcc, 44},
-    {"sfMsPGOccNNGP", (DL_FUNC) &sfMsPGOccNNGP, 63},
+    {"lfMsPGOcc", (DL_FUNC) &lfMsPGOcc, 45},
+    {"sfMsPGOccNNGP", (DL_FUNC) &sfMsPGOccNNGP, 65},
     {"sfMsPGOccNNGPPredict", (DL_FUNC) &sfMsPGOccNNGPPredict, 26},
-    {"lfJSDM", (DL_FUNC) &lfJSDM, 25},
-    {"sfJSDMNNGP", (DL_FUNC) &sfJSDMNNGP, 48},
+    {"lfJSDM", (DL_FUNC) &lfJSDM, 26},
+    {"sfJSDMNNGP", (DL_FUNC) &sfJSDMNNGP, 49},
     {"tPGOcc", (DL_FUNC) &tPGOcc, 44},
     {"stPGOccNNGP", (DL_FUNC) &stPGOccNNGP, 65},
     {"stPGOccNNGPPredict", (DL_FUNC) &stPGOccNNGPPredict, 24},
@@ -35,10 +35,10 @@ static const R_CallMethodDef CallEntries[] = {
     {"svcTPGOccNNGP", (DL_FUNC) &svcTPGOccNNGP, 65},
     {"intMsPGOcc", (DL_FUNC) &intMsPGOcc, 46},
     {"postHocLM", (DL_FUNC) &postHocLM, 21},
-    {"svcMsPGOccNNGP", (DL_FUNC) &svcMsPGOccNNGP, 64},
+    {"svcMsPGOccNNGP", (DL_FUNC) &svcMsPGOccNNGP, 65},
     {"svcMsPGOccNNGPPredict", (DL_FUNC) &svcMsPGOccNNGPPredict, 24},
     {"tMsPGOcc", (DL_FUNC) &tMsPGOcc, 50},
-    {"stMsPGOccNNGP", (DL_FUNC) &stMsPGOccNNGP, 59},
+    {"stMsPGOccNNGP", (DL_FUNC) &stMsPGOccNNGP, 60},
     {"svcTMsPGOccNNGP", (DL_FUNC) &svcTMsPGOccNNGP, 63},
     {"svcTMsPGOccNNGPPredict", (DL_FUNC) &svcTMsPGOccNNGPPredict, 29},
     {"tIntPGOcc", (DL_FUNC) &tIntPGOcc, 52},
@@ -47,10 +47,17 @@ static const R_CallMethodDef CallEntries[] = {
     {"fpPGOcc", (DL_FUNC) &fpPGOcc, 51},
     {"spFpPGOccNNGP", (DL_FUNC) &spFpPGOccNNGP, 63},
     {"svcFpPGOccNNGP", (DL_FUNC) &svcFpPGOccNNGP, 64},
+    {"idist", (DL_FUNC) &idist, 6},
+    {"mkSpCov", (DL_FUNC) &mkSpCov, 7},
+    {"mkUIndx", (DL_FUNC) &mkUIndx, 8},
+    {"mkNNIndx", (DL_FUNC) &mkNNIndx, 7},
+    {"mkNNIndxCB", (DL_FUNC) &mkNNIndxCB, 7},
     {NULL, NULL, 0}
 };
 
-void R_init_spOccupancy(DllInfo *dll)
+// extern "C" so the symbol is not C++-mangled: R looks up R_init_<pkg> by its
+// plain C name, and without it the registration below never runs.
+extern "C" void R_init_spOccupancy(DllInfo *dll)
 {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);

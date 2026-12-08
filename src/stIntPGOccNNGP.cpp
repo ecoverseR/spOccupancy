@@ -54,7 +54,8 @@ void updateBFIntT(double *B, double *F, double *c, double *C, double *coords, in
 	F77_NAME(dsymv)(&lower, &nnIndxLU[n+i], &one, &C[mm*threadID], &nnIndxLU[n+i], &c[m*threadID], &inc, &zero, &B[nnIndxLU[i]], &inc FCONE);
 	F[i] = sigmaSq - F77_NAME(ddot)(&nnIndxLU[n+i], &B[nnIndxLU[i]], &inc, &c[m*threadID], &inc);
       }else{
-	B[i] = 0;
+        // The first site has no coefficients. B[0] belongs to the second
+        // site's neighbor list and may be written by a different worker.
 	F[i] = sigmaSq;
       }
     }

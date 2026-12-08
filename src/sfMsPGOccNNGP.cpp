@@ -54,7 +54,8 @@ void updateBF1SF(double *B, double *F, double *c, double *C, double *coords, int
 	F77_NAME(dsymv)(&lower, &nnIndxLU[n+i], &one, &C[mm*threadID], &nnIndxLU[n+i], &c[m*threadID], &inc, &zero, &B[nnIndxLU[i]], &inc FCONE);
 	F[i] = sigmaSq - F77_NAME(ddot)(&nnIndxLU[n+i], &B[nnIndxLU[i]], &inc, &c[m*threadID], &inc);
       }else{
-	B[i] = 0;
+        // The first site has no coefficients. B[0] belongs to the second
+        // site's neighbor list and may be written by a different worker.
 	F[i] = sigmaSq;
       }
     }
@@ -83,7 +84,8 @@ extern "C" {
 		     SEXP tuning_r, SEXP covModel_r, SEXP nBatch_r, SEXP batchLength_r, 
 		     SEXP acceptRate_r, SEXP nThreads_r, SEXP verbose_r, SEXP nReport_r, 
 		     SEXP samplesInfo_r, SEXP chainInfo_r, SEXP tauSqIG_r, 
-		     SEXP gridIndx_r){
+		     SEXP gridIndx_r, SEXP varLambda_r, SEXP wStarting_r){
+    double *varLambda = REAL(varLambda_r);
    
     /**********************************************************************
      * Initial constants
@@ -293,7 +295,14 @@ extern "C" {
     double *sigmaSqP = (double *) R_alloc(pDetRE, sizeof(double)); 
     F77_NAME(dcopy)(&pDetRE, REAL(sigmaSqPStarting_r), &inc, sigmaSqP, &inc); 
     // Spatial random effects
-    double *w = (double *) R_alloc(Jwq, sizeof(double)); zeros(w, Jwq);
+    double *w = (double *) R_alloc(Jwq, sizeof(double));
+    if (TYPEOF(wStarting_r) != REALSXP || XLENGTH(wStarting_r) != Jwq) {
+      Rf_error("invalid factor score starting values");
+    }
+    for (int k = 0; k < Jwq; k++) {
+      if (!R_FINITE(REAL(wStarting_r)[k])) Rf_error("non-finite factor score starting value");
+    }
+    F77_NAME(dcopy)(&Jwq, REAL(wStarting_r), &inc, w, &inc);
     // Latent spatial factors
     double *lambda = (double *) R_alloc(Nq, sizeof(double));
     F77_NAME(dcopy)(&Nq, REAL(lambdaStarting_r), &inc, lambda, &inc);
@@ -526,12 +535,18 @@ extern "C" {
     double *FCand = (double *) R_alloc(Jw, sizeof(double));
     double *c =(double *) R_alloc(m*nThreads*q, sizeof(double));
     double *C = (double *) R_alloc(mm*nThreads*q, sizeof(double));
-    int sizeBK = nThreads*(1.0+static_cast<int>(floor(nuB[0])));
+    // Reserve enough Bessel workspace for every factor and SVC, including
+    // factors whose smoothness upper bound exceeds the first bound.
+    double nuUpperMax = nuB[0];
+    for (int k = 1; k < q; k++) {
+      if (nuB[k] > nuUpperMax) nuUpperMax = nuB[k];
+    }
+    int sizeBK = nThreads * (1 + static_cast<int>(floor(nuUpperMax)));
     double *bk = (double *) R_alloc(q*sizeBK, sizeof(double));
 
     // Initiate B and F for each species
     for (ll = 0; ll < q; ll++) {
-      updateBF1SF(&B[ll * nIndx], &F[ll*Jw], &c[ll * m*nThreads], &C[ll * mm * nThreads], coords, nnIndx, nnIndxLU, Jw, m, theta[sigmaSqIndx * q + ll], theta[phiIndx * q + ll], nu[ll], covModel, &bk[ll * sizeBK], nuB[0]);
+      updateBF1SF(&B[ll * nIndx], &F[ll*Jw], &c[ll * m*nThreads], &C[ll * mm * nThreads], coords, nnIndx, nnIndxLU, Jw, m, theta[sigmaSqIndx * q + ll], theta[phiIndx * q + ll], nu[ll], covModel, &bk[ll * sizeBK], nuB[ll]);
     }
 
     /**********************************************************************
@@ -931,7 +946,7 @@ extern "C" {
          *******************************************************************/
 	// Update B and F
         for (ll = 0; ll < q; ll++) {
-          updateBF1SF(&B[ll * nIndx], &F[ll*Jw], &c[ll * m*nThreads], &C[ll * mm * nThreads], coords, nnIndx, nnIndxLU, Jw, m, theta[sigmaSqIndx * q + ll], theta[phiIndx * q + ll], nu[ll], covModel, &bk[ll * sizeBK], nuB[0]);
+          updateBF1SF(&B[ll * nIndx], &F[ll*Jw], &c[ll * m*nThreads], &C[ll * mm * nThreads], coords, nnIndx, nnIndxLU, Jw, m, theta[sigmaSqIndx * q + ll], theta[phiIndx * q + ll], nu[ll], covModel, &bk[ll * sizeBK], nuB[ll]);
         }
 
 	for (ii = 0; ii < Jw; ii++) {
@@ -1018,7 +1033,7 @@ extern "C" {
         /********************************************************************
          *Update spatial factors (lambda)
          *******************************************************************/
-        for (i = 1; i < N; i++) {
+        for (i = 0; i < N; i++) {
           zeros(tmp_qq, qq);
           zeros(tmp_q, q);
 	  zeros(tmp_qq2, qq);
@@ -1032,9 +1047,9 @@ extern "C" {
           } // k
 
 
-          // currDim gives the mean dimension of mu and var. 
+          // Include the diagonal in the Gaussian working loading update.
 	  if (i < q) {
-            currDim = i;  
+            currDim = i + 1;
           } else {
             currDim = q;
           }
@@ -1046,9 +1061,6 @@ extern "C" {
             tmp_J[j] = zStar[j * N + i] - F77_NAME(ddot)(&pOcc, &X[j], &J, &beta[i], &N) - 
 		       betaStarSites[i * J + j];
 
-	    if (i < q) {
-              tmp_J[j] -= w[gridIndx[j] * q + i];
-            }
           } // j
 
 	  // S_beta %*% W' = tmp_Jq
@@ -1076,9 +1088,9 @@ extern "C" {
 	    } // j
           } // k
 
-	  // Add 1
+	  // Add centered normal loading prior precision.
 	  for (j = 0; j < currDim; j++) {
-            tmp_qq2[j * currDim + j] += 1.0;  
+            tmp_qq2[j * currDim + j] += 1.0 / varLambda[0];
           } // j
 
           F77_NAME(dpotrf)(lower, &currDim, tmp_qq2, &currDim, &info FCONE); 
@@ -1094,6 +1106,7 @@ extern "C" {
           mvrnorm(tmp_q, tmp_q2, tmp_qq2, currDim);
           F77_NAME(dcopy)(&currDim, tmp_q, &inc, &lambda[i], &N);
         } // i
+        orientFactorLoadings(lambda, w, N, q, Jw);
 
         // Multiply Lambda %*% w[j] to get wStar. 
         for (j = 0; j < Jw; j++) {

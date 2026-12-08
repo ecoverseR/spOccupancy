@@ -3,60 +3,144 @@
 \title{Simulate Multi-Species Detection-Nondetection Data}
 
 \description{
-  The function \code{simMsOcc} simulates multi-species detection-nondetection data for simulation studies, power assessments, or function testing. Data can be optionally simulated with a spatial Gaussian Process in the occurrence portion of the model, as well as an option to allow for species correlations using a factor modeling approach. Non-spatial random intercepts can also be included in the detection or occurrence portions of the occupancy model.
+  The function \code{simMsOcc} simulates multi-species detection-nondetection
+  data for simulation studies, power assessments, or function testing. Data
+  can be optionally simulated with a spatial Gaussian Process in the
+  occurrence portion of the model, as well as an option to allow for species
+  correlations using a factor modeling approach. Non-spatial random
+  intercepts can also be included in the detection or occurrence portions of
+  the occupancy model.
 }
 
 \usage{
-simMsOcc(J.x, J.y, n.rep, n.rep.max, N, beta, alpha, psi.RE = list(), 
-         p.RE = list(), sp = FALSE, svc.cols = 1, cov.model, 
-	 sigma.sq, phi, nu, factor.model = FALSE, n.factors, 
-         range.probs, shared.spatial = FALSE, grid, ...)
+simMsOcc(J.x, J.y, n.rep, n.rep.max, N, beta, alpha, psi.RE = list(),
+         p.RE = list(), sp = FALSE, svc.cols = 1, cov.model,
+         sigma.sq, phi, nu, factor.model = FALSE, n.factors,
+         range.probs, shared.spatial = FALSE, grid, lambda.var = 1, ...)
 }
 
 \arguments{
 
-\item{J.x}{a single numeric value indicating the number of sites to simulate detection-nondetection data along the horizontal axis. Total number of sites with simulated data is \eqn{J.x \times J.y}{J.x x J.y}. }
+\item{J.x}{a single numeric value indicating the number of sites to simulate
+  detection-nondetection data along the horizontal axis. Total number of
+  sites with simulated data is \eqn{J.x \times J.y}{J.x x J.y}. }
 
-\item{J.y}{a single numeric value indicating the number of sites to simulate detection-nondetection data along the vertical axis. Total number of sites with simulated data is \eqn{J.x \times J.y}{J.x x J.y}. }
+\item{J.y}{a single numeric value indicating the number of sites to simulate
+  detection-nondetection data along the vertical axis. Total number of sites
+  with simulated data is \eqn{J.x \times J.y}{J.x x J.y}. }
 
-\item{n.rep}{a numeric vector of length \eqn{J = J.x \times J.y}{J = J.x x J.y} indicating the number of repeat visits at each of the \eqn{J}{J} sites.}
+\item{n.rep}{a numeric vector of length
+  \eqn{J = J.x \times J.y}{J = J.x x J.y} indicating the number of repeat
+  visits at each of the \eqn{J}{J} sites.}
 
-\item{n.rep.max}{a single numeric value indicating the maximum number of replicate surveys. This is an optional argument, with its default value set to \code{max(n.rep)}. This can be used to generate data sets with different types of missingness (e.g., simulate data across 20 days (replicate surveys) but sites are only sampled a maximum of ten times each).}
+\item{n.rep.max}{a single numeric value indicating the maximum number of
+  replicate surveys. This is an optional argument, with its default value
+  set to \code{max(n.rep)}. This can be used to generate data sets with
+  different types of missingness (e.g., simulate data across 20 days
+  (replicate surveys) but sites are only sampled a maximum of ten times
+  each).}
 
-\item{N}{a single numeric value indicating the number of species to simulate detection-nondetection data.}
+\item{N}{a single numeric value indicating the number of species to simulate
+  detection-nondetection data.}
 
-\item{beta}{a numeric matrix with \eqn{N}{N} rows containing the intercept and regression coefficient parameters for the occurrence portion of the multi-species occupancy model. Each row corresponds to the regression coefficients for a given species.} 
+\item{beta}{a numeric matrix with \eqn{N}{N} rows containing the intercept
+  and regression coefficient parameters for the occurrence portion of the
+  multi-species occupancy model. Each row corresponds to the regression
+  coefficients for a given species.}
 
-\item{alpha}{a numeric matrix with \eqn{N}{N} rows containing the intercept and regression coefficient parameters for the detection portion of the multi-species occupancy model. Each row corresponds to the regression coefficients for a given species.}
+\item{alpha}{a numeric matrix with \eqn{N}{N} rows containing the intercept
+  and regression coefficient parameters for the detection portion of the
+  multi-species occupancy model. Each row corresponds to the regression
+  coefficients for a given species.}
 
-\item{psi.RE}{a list used to specify the non-spatial random intercepts included in the occurrence portion of the model. The list must have two tags: \code{levels} and \code{sigma.sq.psi}. \code{levels} is a vector of length equal to the number of distinct random intercepts to include in the model and contains the number of levels there are in each intercept. \code{sigma.sq.psi} is a vector of length equal to the number of distinct random intercepts to include in the model and contains the variances for each random effect. If not specified, no random effects are included in the occurrence portion of the model.}
+\item{psi.RE}{a list used to specify the non-spatial random intercepts
+  included in the occurrence portion of the model. The list must have two
+  tags: \code{levels} and \code{sigma.sq.psi}. \code{levels} is a vector of
+  length equal to the number of distinct random intercepts to include in the
+  model and contains the number of levels there are in each intercept.
+  \code{sigma.sq.psi} is a vector of length equal to the number of distinct
+  random intercepts to include in the model and contains the variances for
+  each random effect. If not specified, no random effects are included in
+  the occurrence portion of the model.}
 
-\item{p.RE}{a list used to specify the non-spatial random intercepts included in the detection portion of the model. The list must have two tags: \code{levels} and \code{sigma.sq.p}. \code{levels} is a vector of length equal to the number of distinct random intercepts to include in the model and contains the number of levels there are in each intercept. \code{sigma.sq.p} is a vector of length equal to the number of distinct random intercepts to include in the model and contains the variances for each random effect. If not specified, no random effects are included in the detection portion of the model.}
+\item{p.RE}{a list used to specify the non-spatial random intercepts
+  included in the detection portion of the model. The list must have two
+  tags: \code{levels} and \code{sigma.sq.p}. \code{levels} is a vector of
+  length equal to the number of distinct random intercepts to include in the
+  model and contains the number of levels there are in each intercept.
+  \code{sigma.sq.p} is a vector of length equal to the number of distinct
+  random intercepts to include in the model and contains the variances for
+  each random effect. If not specified, no random effects are included in
+  the detection portion of the model.}
 
-\item{sp}{a logical value indicating whether to simulate a spatially-explicit occupancy model with a Gaussian process. By default set to \code{FALSE}.}
+\item{sp}{a logical value indicating whether to simulate a spatially-explicit
+  occupancy model with a Gaussian process. By default set to \code{FALSE}.}
 
 \item{svc.cols}{a vector indicating the variables whose effects will be
   estimated as spatially-varying coefficients. \code{svc.cols} is an
   integer vector with values indicating the order of covariates specified
   in the model formula (with 1 being the intercept if specified).}
 
-\item{cov.model}{a quoted keyword that specifies the covariance function used to model the spatial dependence structure among the latent occurrence values.  Supported covariance model key words are: \code{"exponential"}, \code{"matern"}, \code{"spherical"}, and \code{"gaussian"}.}
+\item{cov.model}{a quoted keyword that specifies the covariance function used
+  to model the spatial dependence structure among the latent occurrence
+  values. Supported covariance model key words are: \code{"exponential"},
+  \code{"matern"}, \code{"spherical"}, and \code{"gaussian"}.}
 
-\item{sigma.sq}{a numeric vector of length \eqn{N}{N} containing the spatial variance parameter for each species. Ignored when \code{sp = FALSE} or when \code{factor.model = TRUE}.}
+\item{sigma.sq}{a numeric vector of length \code{N * length(svc.cols)}
+  containing the spatial variance parameter for each species and
+  spatially-varying coefficient, ordered by coefficient and then by species
+  (i.e., the first \eqn{N}{N} values are for the first coefficient). Ignored
+  when \code{sp = FALSE}, or when \code{factor.model = TRUE} and
+  \code{shared.spatial = FALSE}. When \code{shared.spatial = TRUE}, this
+  must be specified and contains one variance for each spatially-varying
+  coefficient (length \code{length(svc.cols)}).}
 
-\item{phi}{a numeric vector of length \eqn{N}{N} containing the spatial decay parameter for each species. Ignored when \code{sp = FALSE}. If \code{factor.model = TRUE}, this should be of length \code{n.factors}.}
+\item{phi}{a numeric vector of length \code{N * length(svc.cols)}
+  containing the spatial decay parameter for each species and
+  spatially-varying coefficient, ordered as in \code{sigma.sq}. Ignored when
+  \code{sp = FALSE}. If \code{factor.model = TRUE}, this should be of length
+  \code{n.factors * length(svc.cols)}, ordered by coefficient and then by
+  factor.
+  When \code{shared.spatial = TRUE}, \code{phi} must still be of length
+  \code{n.factors * length(svc.cols)}, but only the first
+  \code{length(svc.cols)} values are used, one for each coefficient.}
 
-\item{nu}{a numeric vector of length \eqn{N}{N} containing the spatial smoothness parameter for each species. Only used when \code{sp = TRUE} and \code{cov.model = 'matern'}. If \code{factor.model = TRUE}, this should be of length \code{n.factors}.} 
+\item{nu}{a numeric vector containing the spatial smoothness parameter for
+  each species and spatially-varying coefficient, with the same length and
+  order as \code{phi}. Only used when \code{sp = TRUE} and
+  \code{cov.model = 'matern'}.}
 
-\item{factor.model}{a logical value indicating whether to simulate data following a factor modeling approach that explicitly incoporates species correlations. If \code{sp = TRUE}, the latent factors are simulated from independent spatial processes. If \code{sp = FALSE}, the latent factors are simulated from standard normal distributions.}
+\item{factor.model}{a logical value indicating whether to simulate data
+  following a factor modeling approach that explicitly incorporates species
+  correlations. If \code{sp = TRUE}, the latent factors are simulated from
+  independent spatial processes. If \code{sp = FALSE}, the latent factors
+  are simulated from standard normal distributions. For factor models,
+  factors have unit variance and each loading matrix has zeros above the
+  diagonal, independent centered normal entries below it, and independent
+  half-normal diagonal entries with scale \code{sqrt(lambda.var)}.}
 
-\item{n.factors}{a single numeric value specifying the number of latent factors to use to simulate the data if \code{factor.model = TRUE}.}
+\item{lambda.var}{a positive finite scalar or vector of length
+  \code{length(svc.cols)} with the underlying normal variance for each
+  loading matrix. A scalar is used for every matrix. Used only when
+  \code{factor.model = TRUE} and \code{shared.spatial = FALSE}; default 1.}
 
-\item{range.probs}{a numeric vector of length \code{N} where each value should fall between 0 and 1, and indicates the probability that one of the \code{J} spatial locations simulated is within the simulated range of the given species. If set to 1, every species has the potential of being present at each location.}
+\item{n.factors}{a single numeric value specifying the number of latent
+  factors to use to simulate the data if \code{factor.model = TRUE}.}
 
-\item{shared.spatial}{a logical value indicating used to specify whether a common spatial process should be estimated for all species instead of the factor modeling approach.}
+\item{range.probs}{a numeric vector of length \code{N} where each value
+  should fall between 0 and 1, and indicates the probability that one of the
+  \code{J} spatial locations simulated is within the simulated range of the
+  given species. If set to 1, every species has the potential of being
+  present at each location.}
 
-\item{grid}{an atomic vector used to specify the grid across which to simulate the latent spatial processes. This argument is used to simulate the underlying spatial processes at a different resolution than the coordinates (e.g., if coordinates are distributed across a grid).}
+\item{shared.spatial}{a logical value indicating used to specify whether a
+  common spatial process should be estimated for all species instead of the
+  factor modeling approach.}
+
+\item{grid}{an atomic vector used to specify the grid across which to
+  simulate the latent spatial processes. This argument is used to simulate
+  the underlying spatial processes at a different resolution than the
+  coordinates (e.g., if coordinates are distributed across a grid).}
 
 \item{...}{currently no additional arguments}
 }
@@ -67,22 +151,66 @@ simMsOcc(J.x, J.y, n.rep, n.rep.max, N, beta, alpha, psi.RE = list(),
 }
 
 \value{
-  A list comprised of: 
+  A list comprised of:
 
-  \item{X}{a \eqn{J \times p.occ}{J x p.occ} numeric design matrix for the occurrence portion of the model.}
-  \item{X.p}{a three-dimensional numeric array with dimensions corresponding to sites, repeat visits, and number of detection regression coefficients. This is the design matrix used for the detection portion of the occupancy model.}
-  \item{coords}{a \eqn{J \times 2}{J x 2} numeric matrix of coordinates of each occupancy site. Required for spatial models.}
-  \item{w}{a \eqn{N \times J}{N x J} matrix of the spatial random effects for each species. Only used to simulate data when \code{sp = TRUE}. If \code{factor.model = TRUE}, the first dimension is \code{n.factors}.}
-  \item{psi}{a \eqn{N \times J}{N x J} matrix of the occurrence probabilities for each species at each site.}
-  \item{z}{a \eqn{N \times J}{N x J} matrix of the latent occurrence states for each species at each site.}
-  \item{p}{a \code{N x J x max(n.rep)} array of the detection probabilities for each species at each site and replicate combination. Sites with fewer than \code{max(n.rep)} replicates will contain \code{NA} values.}
-  \item{y}{a \code{N x J x max(n.rep)} array of the raw detection-nondetection data for each species at each site and replicate combination. Sites with fewer than \code{max(n.rep)} replicates will contain \code{NA} values.}
-  \item{X.p.re}{a three-dimensional numeric array containing the levels of any detection random effect included in the model. Only relevant when detection random effects are specified in \code{p.RE}.}
-  \item{X.lambda.re}{a numeric matrix containing the levels of any occurrence random effect included in the model. Only relevant when occurrence random effects are specified in \code{psi.RE}.}
-  \item{alpha.star}{a numeric matrix where each row contains the simulated detection random effects for each given level of the random effects included in the detection model. Only relevant when detection random effects are included in the model.}
-  \item{beta.star}{a numeric matrix where each row contains the simulated occurrence random effects for each given level of the random effects included in the occurrence model. Only relevant when occurrence random effects are included in the model.}
-
-
+  \item{X}{a \eqn{J \times p.occ}{J x p.occ} numeric design matrix for the
+    occurrence portion of the model.}
+  \item{X.p}{a three-dimensional numeric array with dimensions corresponding
+    to sites, repeat visits, and number of detection regression
+    coefficients. This is the design matrix used for the detection portion
+    of the occupancy model.}
+  \item{coords}{a \eqn{J \times 2}{J x 2} numeric matrix of coordinates of
+    each occupancy site. Required for spatial models. If \code{grid} is
+    specified, this instead has one row per grid cell, containing the mean
+    coordinates of the sites in that cell.}
+  \item{coords.full}{a \eqn{J \times 2}{J x 2} numeric matrix of
+    coordinates of each occupancy site. This is the same as \code{coords}
+    unless \code{grid} is specified.}
+  \item{w}{a list of length \code{length(svc.cols)}, with one element for
+    each spatially-varying coefficient. If \code{factor.model = TRUE}, each
+    element is an \code{n.factors} x \code{nrow(coords)} matrix of the latent
+    factors. If \code{shared.spatial = TRUE}, each element is an
+    \code{nrow(coords)} x 1 matrix of the spatial process shared by all
+    species. Otherwise, each element is an \eqn{N}{N} x \code{nrow(coords)}
+    matrix of the spatial random effects for each species, which are all
+    zero when \code{sp = FALSE}.}
+  \item{psi}{a \eqn{N \times J}{N x J} matrix of the occurrence probabilities
+    for each species at each site.}
+  \item{z}{a \eqn{N \times J}{N x J} matrix of the latent occurrence states
+    for each species at each site.}
+  \item{p}{a \code{N x J x max(n.rep)} array of the detection probabilities
+    for each species at each site and replicate combination. Sites with
+    fewer than \code{max(n.rep)} replicates will contain \code{NA} values.}
+  \item{y}{a \code{N x J x max(n.rep)} array of the raw
+    detection-nondetection data for each species at each site and replicate
+    combination. Sites with fewer than \code{max(n.rep)} replicates will
+    contain \code{NA} values.}
+  \item{X.p.re}{a three-dimensional numeric array containing the levels of
+    any detection random effect included in the model. Only relevant when
+    detection random effects are specified in \code{p.RE}.}
+  \item{X.re}{a numeric matrix containing the levels of any occurrence
+    random effect included in the model. Only relevant when occurrence
+    random effects are specified in \code{psi.RE}.}
+  \item{alpha.star}{a numeric matrix where each row contains the simulated
+    detection random effects for each given level of the random effects
+    included in the detection model. Only relevant when detection random
+    effects are included in the model.}
+  \item{beta.star}{a numeric matrix where each row contains the simulated
+    occurrence random effects for each given level of the random effects
+    included in the occurrence model. Only relevant when occurrence random
+    effects are included in the model.}
+  \item{lambda}{a list of length \code{length(svc.cols)} containing the
+    \eqn{N \times}{N x} \code{n.factors} factor loading matrices used to
+    simulate the data, one for each spatially-varying coefficient. The
+    elements are \code{NULL} when \code{shared.spatial = TRUE}. When
+    \code{factor.model = FALSE}, this is \code{NA} instead of a list.}
+  \item{X.w}{a numeric matrix with \eqn{J}{J} rows containing the columns of
+    \code{X} whose effects are spatially-varying, as given by
+    \code{svc.cols}.}
+  \item{range.ind}{a \eqn{N \times J}{N x J} matrix of 0s and 1s indicating
+    whether each site is within the range of each species (see
+    \code{range.probs}). Occurrence probabilities are set to 0 at sites
+    outside a species range.}
 }
 
 \examples{
@@ -100,9 +228,9 @@ tau.sq.beta <- c(0.6, 0.3)
 alpha.mean <- c(0.5, 0.2)
 tau.sq.alpha <- c(0.2, 0.3)
 p.det <- length(alpha.mean)
-psi.RE <- list(levels = c(10), 
+psi.RE <- list(levels = c(10),
                sigma.sq.psi = c(1.5))
-p.RE <- list(levels = c(15), 
+p.RE <- list(levels = c(15),
              sigma.sq.p = 0.8)
 # Draw species-level effects from community means.
 beta <- matrix(NA, nrow = N, ncol = p.occ)
@@ -118,7 +246,7 @@ phi <- runif(N, 3/1, 3/.1)
 sigma.sq <- runif(N, 0.3, 3)
 sp <- TRUE
 
-dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta, 
-                alpha = alpha, psi.RE = psi.RE, p.RE = p.RE, sp = TRUE, 
+dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta,
+                alpha = alpha, psi.RE = psi.RE, p.RE = p.RE, sp = TRUE,
                 cov.model = 'exponential', phi = phi, sigma.sq = sigma.sq)
 }

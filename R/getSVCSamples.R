@@ -64,7 +64,8 @@ getSVCSamples <- function(object, pred.object, ...) {
       svc.samples[[i]] <- array(NA, dim = c(N, J, n.post)) 
     }
     lambda.samples <- array(object$lambda.samples, dim = c(n.post, N, q, p.svc))
-    beta.samples <- array(object$beta.samples, dim = c(n.post, N, ncol(object$X)))
+    beta.samples <- array(object$beta.samples,
+                          dim = c(n.post, N, ncol(object$beta.samples) / N))
     for (i in 1:n.post) {
         for (j in 1:p.svc) {
           tmp <- matrix(lambda.samples[i, , , j], N, q)

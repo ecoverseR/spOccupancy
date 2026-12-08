@@ -54,7 +54,8 @@ void updateBFSVCT(double *B, double *F, double *c, double *C, double *coords, in
 	F77_NAME(dsymv)(&lower, &nnIndxLU[n+i], &one, &C[mm*threadID], &nnIndxLU[n+i], &c[m*threadID], &inc, &zero, &B[nnIndxLU[i]], &inc FCONE);
 	F[i] = sigmaSq - F77_NAME(ddot)(&nnIndxLU[n+i], &B[nnIndxLU[i]], &inc, &c[m*threadID], &inc);
       }else{
-	B[i] = 0;
+        // The first site has no coefficients. B[0] belongs to the second
+        // site's neighbor list and may be written by a different worker.
 	F[i] = sigmaSq;
       }
     }
@@ -492,7 +493,13 @@ extern "C" {
     double *FCand = (double *) R_alloc(Jw, sizeof(double));
     double *c =(double *) R_alloc(m*nThreads * pTilde, sizeof(double));
     double *C = (double *) R_alloc(mm*nThreads * pTilde, sizeof(double));
-    int sizeBK = nThreads*(1.0+static_cast<int>(floor(nuB[0])));
+    // Reserve enough Bessel workspace for every spatial process, including
+    // processes whose smoothness upper bound exceeds the first bound.
+    double nuUpperMax = nuB[0];
+    for (int k = 1; k < pTilde; k++) {
+      if (nuB[k] > nuUpperMax) nuUpperMax = nuB[k];
+    }
+    int sizeBK = nThreads * (1 + static_cast<int>(floor(nuUpperMax)));
     double *bk = (double *) R_alloc(pTilde*sizeBK, sizeof(double));
 
     // Initiate B and F for each SVC

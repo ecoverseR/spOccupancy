@@ -25,11 +25,13 @@
     we assume 1 trial at each site/primary time period (i.e., presence/absence).}
 
   \item{t.cols}{an indexing vector used to denote which primary time periods are contained in the design matrix of covariates at the prediction locations (\code{X.0}). The values should denote the specific primary time periods used to fit the model. The values should indicate the columns in \code{data$y} used to fit the model for which prediction is desired. See example below.} 
-   \item{n.omp.threads}{a positive integer indicating
-    the number of threads to use for SMP parallel processing. The package must
-    be compiled for OpenMP support. For most Intel-based machines, we recommend setting
-    \code{n.omp.threads} up to the number of hyperthreaded cores. 
-    Note, \code{n.omp.threads} > 1 might not work on some systems.}
+   \item{n.omp.threads}{a positive integer indicating the number of OpenMP
+     threads to use for prediction. The package must be compiled with
+     OpenMP support. The BLAS/LAPACK linked to R must support concurrent
+     calls from multiple threads; restricting BLAS to one thread does not by
+     itself ensure this. See the parallel computing details in
+     \code{\link{spOccupancy}}. Benchmark thread counts on your system;
+     additional threads need not be faster.}
  
   \item{verbose}{if \code{TRUE}, model specification and progress of the 
     sampler is printed to the screen. Otherwise, nothing is printed to

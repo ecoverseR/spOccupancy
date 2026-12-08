@@ -352,6 +352,7 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
   }
   # Number of latent factors
   q <- n.factors
+  .validateFactorCount(q, N)
   # Number of occupancy parameters 
   p.occ <- ncol(X)
   # Number of occupancy random effect parameters
@@ -467,6 +468,7 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     priors <- list()
   }
   names(priors) <- tolower(names(priors))
+  var.lambda <- .factorLoadingVariance(priors, p.svc)
 
   # Independent beta parameters -----
   if ('independent.betas' %in% names(priors)) {
@@ -699,7 +701,7 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       	   q.p.svc, ", a matrix with ", q, " rows and ", p.svc, 
 	   " columns, or a vector of length 1 with elements corresponding to nus' lower bound for each latent factor and spatially-varying coefficient", sep = ""))
     }
-    if (length(nu.b) != q & length(nu.b) != 1) {
+    if (length(nu.b) != q.p.svc & length(nu.b) != 1) {
       stop(paste("error: nu.unif[[2]] must be a vector of length ", 
       	   q.p.svc, ", a matrix with ", q, " rows and ", p.svc, 
 	   " columns, or a vector of length 1 with elements corresponding to nus' upper bound for each latent factor and spatially-varying coefficient", sep = ""))
@@ -866,19 +868,6 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     sigma.sq.t.a <- rep(1, N)
     sigma.sq.t.b <- rep(1, N)
   }
-  # lambda ----------------------------------------------------------------
-  if ("lambda.var" %in% names(priors)) {
-    if (!is.atomic(priors$lambda.var) | length(priors$lambda.var) != p.svc) {
-      stop(paste0("lambda.var must be a vector of length ", p.svc)) 
-    }
-    var.lambda <- priors$lambda.var
-  } else {
-    var.lambda <- rep(1, p.svc)
-    # if (verbose) {
-    #  message("Using standard normal priors for factor loadings.\n")
-    # }
-  }
-
   # Initial values --------------------------------------------------------
   if (missing(inits)) {
     inits <- list()
@@ -1081,31 +1070,20 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
   #        svc, then factor within svc, then species within factor.
   if ("lambda" %in% names(inits)) {
     lambda.inits <- inits[["lambda"]]
-    if (!is.list(lambda.inits)) {
+    if (!is.list(lambda.inits) || length(lambda.inits) != p.svc) {
       stop(paste("error: initial values for lambda must be a list comprised of ", 
 		 p.svc, " matrices, each with dimensions ", N, " x ", q, sep = ""))
     }
     for (i in 1:p.svc) {
-      if (nrow(lambda.inits[[i]]) != N | ncol(lambda.inits[[i]]) != q) {
-        stop(paste("error: initial values for lambda[[", i, 
-		   "]] must be a matrix with dimensions ", N, " x ", q, sep = ""))
-      }
-      if (!all.equal(diag(lambda.inits[[i]]), rep(1, q))) {
-        stop("error: diagonal of inits$lambda[[", i, "]] matrix must be all 1s")
-      }
-      if (sum(lambda.inits[[i]][upper.tri(lambda.inits[[i]])]) != 0) {
-        stop("error: upper triangle of inits$lambda[[", i, "]] must be all 0s")
-      }
+      .validateFactorLoadings(lambda.inits[[i]], N, q, paste0("inits$lambda[[", i, "]]"))
     }
   } else {
     lambda.inits <- list()
     for (i in 1:p.svc) {
-      lambda.inits[[i]] <- matrix(0, N, q)
-      diag(lambda.inits[[i]]) <- 1
-      # lambda.inits[[i]][lower.tri(lambda.inits[[i]])] <- rnorm(sum(lower.tri(lambda.inits[[i]])))
+      lambda.inits[[i]] <- .initialFactorLoadings(N, q, var.lambda[i])
     }
     if (verbose) {
-      message("lambda is not specified in initial values.\nSetting initial values of the lower triangle to 0\n")
+      message("lambda is not specified in initial values.\nDrawing initial loadings from their specified priors.\n")
     }
   }
   # Fix certain values in lambda to 0 if specified in svc.by.sp
@@ -1339,9 +1317,10 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     theta.names <- paste(rep(theta.names, times = p.svc), 
       		   rep(x.w.names, each = q), sep = '-')
   } else {
-    theta.names <- paste(rep(c('phi', 'nu'), each = q), 1:q, sep = '-')
-    theta.names <- paste(rep(theta.names, times = p.svc), 
-      		   rep(x.w.names, each = 2 * q), sep = '-')
+    # Native samples store all phi values, then all nu values, across SVCs.
+    theta.names <- paste(rep(c("phi", "nu"), each = q * p.svc),
+                         rep(seq_len(q), 2 * p.svc),
+                         rep(rep(x.w.names, each = q), 2), sep = "-")
   } 
 
   if (!NNGP) {
@@ -1482,6 +1461,11 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     for (i in 1:n.chains) {
       # Change initial values if i > 1
       if ((i > 1) & (!fix.inits)) {
+        lambda.inits <- unlist(lapply(seq_len(p.svc), function(h) {
+          value <- .initialFactorLoadings(N, q, var.lambda[h])
+          value[!svc.by.sp.list[[h]], ] <- 0
+          value
+        }))
         if (!ind.betas) {
           beta.comm.inits <- rnorm(p.occ, mu.beta.comm, sqrt(sigma.beta.comm))
           tau.sq.beta.inits <- runif(p.occ, 0.5, 10)
@@ -1610,6 +1594,7 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       } else {
         out$rhat$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q.p.svc, q.p.svc))
       }
+      out$rhat$lambda <- rep(NA, N * q * p.svc)
       if (p.det.re > 0) {
         out$rhat$sigma.sq.p <- rep(NA, p.det.re)
       }
@@ -1746,7 +1731,7 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       out$ESS$sigma.sq.psi <- effectiveSize(out$sigma.sq.psi.samples)
     }
     out$X <- array(X, dim = c(J, n.years.max, p.occ))
-    out$X <- out$X[order(ord), , , drop = FALSE]
+    out$X <- out$X[order(long.ord), , , drop = FALSE]
     out$X.big <- X.big
     dimnames(out$X)[[3]] <- x.names
     out$y <- y.big[, order(long.ord), , , drop = FALSE]
@@ -1766,6 +1751,8 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     out$svc.cols <- svc.cols
     out$n.neighbors <- n.neighbors
     out$q <- q
+    out$factor.loadings <- "positive-diagonal"
+    out$lambda.var <- var.lambda
     out$n.post <- n.post.samples
     out$n.thin <- n.thin
     out$n.burn <- n.burn

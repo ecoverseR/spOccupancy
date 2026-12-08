@@ -54,7 +54,8 @@ void updateBFsvcTMs(double *B, double *F, double *c, double *C, double *coords, 
 	F77_NAME(dsymv)(&lower, &nnIndxLU[n+i], &one, &C[mm*threadID], &nnIndxLU[n+i], &c[m*threadID], &inc, &zero, &B[nnIndxLU[i]], &inc FCONE);
 	F[i] = sigmaSq - F77_NAME(ddot)(&nnIndxLU[n+i], &B[nnIndxLU[i]], &inc, &c[m*threadID], &inc);
       }else{
-	B[i] = 0;
+        // The first site has no coefficients. B[0] belongs to the second
+        // site's neighbor list and may be written by a different worker.
 	F[i] = sigmaSq;
       }
     }
@@ -600,7 +601,13 @@ extern "C" {
     double *FCand = (double *) R_alloc(Jw, sizeof(double));
     double *c =(double *) R_alloc(m*nThreads*q, sizeof(double));
     double *C = (double *) R_alloc(mm*nThreads*q, sizeof(double));
-    int sizeBK = nThreads*(1.0+static_cast<int>(floor(nuB[0])));
+    // Reserve enough Bessel workspace for every factor and SVC, including
+    // factors whose smoothness upper bound exceeds the first bound.
+    double nuUpperMax = nuB[0];
+    for (int k = 1; k < qpTilde; k++) {
+      if (nuB[k] > nuUpperMax) nuUpperMax = nuB[k];
+    }
+    int sizeBK = nThreads * (1 + static_cast<int>(floor(nuUpperMax)));
     double *bk = (double *) R_alloc(q*sizeBK, sizeof(double));
 
     // wStar is JN x pTilde
@@ -819,7 +826,7 @@ extern "C" {
 	      // site/year combination and when the location is within the 
 	      // current species' range. 
 	      if ((zDatIndx[t * J + j] == 1) && (rangeInd[j * N + i] == 1.0)) {
-                omegaOcc[t * JN + j * N + i] = rpg(1.0, F77_NAME(ddot)(&pOcc, &X[i * JnYearspOcc + t * J + j], &JnYears, &beta[i], &N) + 
+                omegaOcc[t * JN + j * N + i] = rpg(1.0, F77_NAME(ddot)(&pOcc, &X[i * JnYearspOcc + t * J + j], &JnYears, &beta[i], &N) +
 				                        wSites[t * JN + j * N + i] + betaStarSites[t * JN + j * N + i] + eta[i * nYearsMax + t]);
                 kappaOcc[t * JN + j * N + i] = z[t * JN + j * N + i] - 1.0 / 2.0; 
 	        zStar[t * JN + j * N + i] = kappaOcc[t * JN + j * N + i] / omegaOcc[t * JN + j * N + i];
@@ -1326,7 +1333,7 @@ extern "C" {
           /********************************************************************
            *Update spatial factors (lambda)
            *******************************************************************/
-          for (i = 1; i < N; i++) {
+          for (i = 0; i < N; i++) {
             zeros(tmp_qq, qq);
             zeros(tmp_q, q);
 	    zeros(tmp_qq2, qq);
@@ -1357,9 +1364,9 @@ extern "C" {
               } // ll
 
 
-              // currDim gives the mean dimension of mu and var. 
+              // Include the diagonal in the Gaussian working loading update.
 	      if (i < q) {
-                currDim = i;  
+                currDim = i + 1;
               } else {
                 currDim = q;
               }
@@ -1383,9 +1390,6 @@ extern "C" {
                     tmp_JnYears[t * J + j] = zStar[t * JN + j * N + i] - F77_NAME(ddot)(&pOcc, &X[i * JnYearspOcc + t * J + j], &JnYears, &beta[i], &N) - 
 	                                     betaStarSites[t * JN + j * N + i] - tmp_0 - eta[i * nYearsMax + t];
 
-	            if (i < q) {
-                      tmp_JnYears[t * J + j] -= w[rr * Jwq + gridIndx[j] * q + i] * Xw[i * JnYearspTilde + rr * JnYears + t * J + j];
-                    }
 	          }
 	        }
               } // j
@@ -1424,7 +1428,7 @@ extern "C" {
 
 	      // Add varLambda
 	      for (ll = 0; ll < currDim; ll++) {
-                tmp_qq2[ll * currDim + ll] += 1.0 / varLambda[rr];  
+                tmp_qq2[ll * currDim + ll] += 1.0 / varLambda[rr];
               } // ll
 
               F77_NAME(dpotrf)(lower, &currDim, tmp_qq2, &currDim, &info FCONE); 
@@ -1441,6 +1445,7 @@ extern "C" {
               F77_NAME(dcopy)(&currDim, tmp_q, &inc, &lambda[rr * Nq + i], &N);
 	    } // if svc for the given sp is currently estimated
           } // i
+          orientFactorLoadings(&lambda[rr * Nq], &w[rr * Jwq], N, q, Jw);
 
           // Multiply Lambda %*% w[j] to get wStar.
           for (j = 0; j < Jw; j++) {

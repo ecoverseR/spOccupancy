@@ -35,7 +35,8 @@ extern "C" {
 		 SEXP sigmaSqPsiA_r, SEXP sigmaSqPsiB_r,
 		 SEXP sigmaSqPA_r, SEXP sigmaSqPB_r, 
 		 SEXP nSamples_r, SEXP nThreads_r, SEXP verbose_r, SEXP nReport_r, 
-		 SEXP samplesInfo_r, SEXP chainInfo_r){
+		 SEXP samplesInfo_r, SEXP chainInfo_r, SEXP varLambda_r){
+    double *varLambda = REAL(varLambda_r);
    
     /**********************************************************************
      * Initial constants
@@ -778,7 +779,7 @@ extern "C" {
       /********************************************************************
        *Update spatial factors (lambda)
        *******************************************************************/
-      for (i = 1; i < N; i++) {
+      for (i = 0; i < N; i++) {
         zeros(tmp_qq, qq);
         zeros(tmp_q, q);
         zeros(tmp_qq2, qq);
@@ -792,9 +793,9 @@ extern "C" {
         } // k
 
 
-        // currDim gives the mean dimension of mu and var. 
+        // Include the diagonal in the Gaussian working loading update.
         if (i < q) {
-          currDim = i;  
+          currDim = i + 1;
         } else {
           currDim = q;
         }
@@ -806,9 +807,6 @@ extern "C" {
           tmp_J[j] = zStar[j * N + i] - F77_NAME(ddot)(&pOcc, &X[j], &J, &beta[i], &N) -
 		     betaStarSites[i * J + j];
 
-          if (i < q) {
-            tmp_J[j] -= w[j * q + i];
-          }
         } // j
 
         // S_beta %*% W' = tmp_Jq
@@ -836,9 +834,9 @@ extern "C" {
           } // j
         } // k
 
-        // Add 1
+        // Add centered normal loading prior precision.
         for (j = 0; j < currDim; j++) {
-          tmp_qq2[j * currDim + j] += 1.0;  
+          tmp_qq2[j * currDim + j] += 1.0 / varLambda[0];
         } // j
 
         F77_NAME(dpotrf)(lower, &currDim, tmp_qq2, &currDim, &info FCONE); 
@@ -854,6 +852,7 @@ extern "C" {
         mvrnorm(tmp_q, tmp_q2, tmp_qq2, currDim);
         F77_NAME(dcopy)(&currDim, tmp_q, &inc, &lambda[i], &N);
       } // i
+      orientFactorLoadings(lambda, w, N, q, J);
 
       // Multiply Lambda %*% w[j] to get wStar. 
       for (j = 0; j < J; j++) {

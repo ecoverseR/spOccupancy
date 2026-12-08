@@ -6,6 +6,9 @@
   void ones(double *a, int n); 
   
   void mvrnorm(double *des, double *mu, double *cholCov, int dim);
+
+  void orientFactorLoadings(double *lambda, double *w, int nSpecies,
+                            int nFactors, int nSites);
   
   double logit(double theta, double a, double b);
   

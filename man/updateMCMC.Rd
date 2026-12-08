@@ -9,35 +9,50 @@ updateMCMC(object, n.batch, n.samples, n.burn = 0, n.thin,
 }
 
 \description{
-  Function for updating a previously run spOccupancy or spAbundance model with 
-  additional MCMC iterations. This function is useful for situations where a model
-  is run for a long time but convergence/adequate mixing of the MCMC chains is not 
-  reached. Instead of re-running the entire model again, this function allows you 
-  to pick up where you left off. This function is currently in development, and only currently works 
-  with the following spOccupancy and spAbundance model objects: msAbund, sfJSDM, lfJSDM, svcTIntAbund. Note that
-  cross-validation is not possible when updating the model.
+  Function for updating a previously run spOccupancy or spAbundance model
+  with additional MCMC iterations. This function is useful for situations
+  where a model is run for a long time but convergence/adequate mixing of the
+  MCMC chains is not reached. Instead of re-running the entire model again,
+  this function allows you to pick up where you left off. This function is
+  currently in development, and only currently works with the following
+  spOccupancy and spAbundance model objects: \code{msAbund}, \code{sfJSDM}
+  (including models fit with \code{shared.spatial = TRUE}), and
+  \code{lfJSDM}. Note that cross-validation is not possible when updating the
+  model.
+
+  Factor models (\code{lfJSDM}, \code{sfJSDM}) fit with spOccupancy 0.8.2 or
+  earlier fixed the diagonal factor loadings at 1; since spOccupancy 0.9.0
+  they are estimated. Such fits cannot be continued with this function, even
+  when \code{keep.orig = FALSE}, and must be refit with the current version.
 }
 
 \arguments{
-  \item{object}{a \code{spOccupancy} or \code{spAbundance} model object. Currently 
-    supports objects of class \code{msAbund} and \code{sfJSDM}.}
+  \item{object}{a \code{spOccupancy} or \code{spAbundance} model object.
+    Currently supports objects of class \code{msAbund}, \code{sfJSDM}, and
+    \code{lfJSDM}.}
 
-  \item{n.batch}{the number of additional MCMC batches in each chain 
-    to run for the adaptive MCMC sampler. Only valid for model types fit with 
-    an adaptive MCMC sampler}
+  \item{n.batch}{the number of additional MCMC batches in each chain to run
+    for the adaptive MCMC sampler. Only valid for model types fit with an
+    adaptive MCMC sampler (\code{msAbund} and \code{sfJSDM}). If not
+    specified, the number of batches from the original model run is used.}
 
-  \item{n.samples}{the number of posterior samples to collect in each chain. Only 
-    valid for model types that are run with a fully Gibbs sampler and have 
-    \code{n.samples} as an argument in the original model fitting function.}
+  \item{n.samples}{the number of additional MCMC samples to run in each
+    chain. Only valid for model types that are run with a fully Gibbs sampler
+    and have \code{n.samples} as an argument in the original model fitting
+    function (\code{lfJSDM}). If not specified, the number of samples from the
+    original model run is used.}
 
-  \item{n.burn}{the number of samples out of the total \code{n.batch * batchlength} to 
-  discard as burn-in for each chain from the updated samples. Note this argument
-  does not discard samples from the previous model run, and rather only applies
-  to the samples in the updated run of the model. Defaults to 0}
+  \item{n.burn}{the number of samples out of the total
+    \code{n.batch * batch.length} (or \code{n.samples} for models fit with a
+    fully Gibbs sampler) to discard as burn-in for each chain from the updated
+    samples. Note this argument does not discard samples from the previous
+    model run, and rather only applies to the samples in the updated run of
+    the model. Defaults to 0.}
 
-  \item{n.thin}{the thinning interval for collection of MCMC samples in 
-    the updated model run. The thinning occurs after the \code{n.burn} 
-    samples are discarded. Default value is set to 1.}
+  \item{n.thin}{the thinning interval for collection of MCMC samples in the
+    updated model run. The thinning occurs after the \code{n.burn} samples are
+    discarded. If not specified, the thinning interval from the original model
+    run is used.}
 
   \item{keep.orig}{A logical value indicating whether or not the samples from 
     the original run of the model should be kept or discarded.}
@@ -49,16 +64,17 @@ updateMCMC(object, n.batch, n.samples, n.burn = 0, n.thin,
   \item{n.report}{the interval to report Metropolis sampler acceptance and
     MCMC progress.}
     
-  \item{save.fitted}{logical value indicating whether or not fitted values 
-    and likelihood values should be saved in the resulting model object. This is only
-    relevant for models of class \code{msAbund}. If \code{save.fitted = FALSE}, 
-    the components \code{y.rep.samples}, \code{mu.samples}, and \code{like.samples} 
-    will not be included in the model object, and subsequent functions for 
-    calculating WAIC, fitted values, and posterior predictive checks will not work, 
-    although they all can be calculated manually if desired. Setting 
-    \code{save.fitted = FALSE} can be useful when working with very large 
-    data sets to minimize the amount of RAM needed when fitting and storing 
-    the model object in memory.}
+  \item{save.fitted}{logical value indicating whether or not fitted values
+    and likelihood values should be saved in the resulting model object. This
+    is only relevant for models of class \code{msAbund}. If
+    \code{save.fitted = FALSE}, the components \code{y.rep.samples},
+    \code{mu.samples}, and \code{like.samples} will not be included in the
+    model object, and subsequent functions for calculating WAIC, fitted
+    values, and posterior predictive checks will not work, although they all
+    can be calculated manually if desired. Setting \code{save.fitted = FALSE}
+    can be useful when working with very large data sets to minimize the
+    amount of RAM needed when fitting and storing the model object in
+    memory.}
 
   \item{...}{currently no additional arguments}
 }
@@ -68,7 +84,9 @@ updateMCMC(object, n.batch, n.samples, n.burn = 0, n.thin,
 }
 
 \value{
-An object of the same class as the original model fit provided in the \code{argument} object. See the manual page for the original model type for complete details.
+An object of the same class as the original model fit provided in the
+\code{object} argument. See the manual page for the original model type for
+complete details.
 }
 
 \examples{
@@ -104,10 +122,10 @@ phi <- rep(3 / .7, n.factors)
 sigma.sq <- rep(2, n.factors)
 nu <- rep(2, n.factors)
 
-dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta, alpha = alpha,
-                psi.RE = psi.RE, p.RE = p.RE, sp = TRUE, sigma.sq = sigma.sq,
-                phi = phi, nu = nu, cov.model = 'matern', factor.model = TRUE,
-                n.factors = n.factors)
+dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta,
+                alpha = alpha, psi.RE = psi.RE, p.RE = p.RE, sp = TRUE,
+                sigma.sq = sigma.sq, phi = phi, nu = nu, cov.model = 'matern',
+                factor.model = TRUE, n.factors = n.factors)
 
 pred.indx <- sample(1:J, round(J * .25), replace = FALSE)
 y <- dat$y[, -pred.indx, , drop = FALSE]
