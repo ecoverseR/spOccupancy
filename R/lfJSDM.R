@@ -540,6 +540,9 @@ lfJSDM <- function(formula, data, inits, priors, n.factors, n.samples,
       out$rhat$beta.comm <- rep(NA, p.occ)
       out$rhat$tau.sq.beta <- rep(NA, p.occ)
       out$rhat$beta <- rep(NA, p.occ * N)
+      if (q > 0) {
+        out$rhat$lambda.lower.tri <- rep(NA, sum(lower.tri(matrix(0, N, q), diag = TRUE)))
+      }
       if (p.occ.re > 0) {
         out$rhat$sigma.sq.psi <- rep(NA, p.occ.re)
       }

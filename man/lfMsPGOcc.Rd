@@ -4,7 +4,10 @@
 
 
 \description{
-Function for fitting multi-species occupancy models with species correlations (i.e., a joint species distribution model with imperfect detection). We use Polya-gamma latent variables and a factor modeling approach for dimension reduction.}
+Function for fitting multi-species occupancy models with species
+correlations (i.e., a joint species distribution model with imperfect
+detection). We use Polya-gamma latent variables and a factor modeling
+approach for dimension reduction.}
 
 \usage{
 lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors, 
@@ -27,10 +30,11 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
   intercepts are allowed using \pkg{lme4} syntax (Bates et al. 2015).}
 
 \item{data}{a list containing data necessary for model fitting.
-  Valid tags are \code{y}, \code{occ.covs}, \code{det.covs}, and \code{coords}. \code{y}
-  is a three-dimensional array with first dimension equal to the number 
-  of species, second dimension equal to the number of sites, and third 
-  dimension equal to the maximum number of replicates at a given site. 
+  Valid tags are \code{y}, \code{occ.covs}, \code{det.covs}, and
+  \code{coords}. \code{y} is a three-dimensional array with first dimension
+  equal to the number of species, second dimension equal to the number of
+  sites, and third dimension equal to the maximum number of replicates at a
+  given site.
   \code{occ.covs} is a matrix or data frame containing the variables 
   used in the occurrence portion of the model, with \eqn{J}{J} rows for 
   each column (variable). \code{det.covs} is a list of variables included 
@@ -39,10 +43,10 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
   Site-level covariates are specified as a vector of length \eqn{J}{J} while 
   observation-level covariates are specified as a matrix or data frame 
   with the number of rows equal to \eqn{J}{J} and number of columns equal 
-  to the maximum number of replicates at a given site. \code{coords} is a matrix
-  or data frame with two columns that contain the spatial coordinates of each 
-  site. Note that \code{spOccupancy} assumes coordinates are specified 
-  in a projected coordinate system.}
+  to the maximum number of replicates at a given site. \code{coords} is a
+  matrix or data frame with two columns that contain the spatial
+  coordinates of each site. Note that \code{spOccupancy} assumes
+  coordinates are specified in a projected coordinate system.}
 
 \item{inits}{a list with each tag corresponding to a parameter name.
   Valid tags are \code{alpha.comm}, \code{beta.comm}, \code{beta}, 
@@ -50,14 +54,19 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
   \code{sigma.sq.psi}, \code{sigma.sq.p}, \code{z}. 
   The value portion of each tag is the parameter's initial value. See 
   \code{priors} description for definition of each parameter name.
-  Additionally, the tag \code{fix} can be set to \code{TRUE} 
-  to fix the starting values across all chains. If \code{fix} is not specified
-  (the default), starting values are varied randomly across chains.}
+  \code{lambda} must be an \code{N x n.factors} matrix with a strictly
+  positive diagonal (any finite positive values, including 1) and an upper
+  triangle of 0s. If \code{lambda} is not specified, initial loadings are
+  drawn from their prior (see \code{priors}). Additionally, the tag
+  \code{fix} can be set to \code{TRUE} to fix the starting values across all
+  chains. If \code{fix} is not specified (the default), starting values are
+  varied randomly across chains. Setting \code{fix = TRUE} only fixes the
+  starting values; it does not hold any parameter fixed during sampling.}
 
 \item{priors}{a list with each tag corresponding to a parameter name. 
-  Valid tags are \code{lambda.var}, \code{beta.comm.normal}, \code{alpha.comm.normal},
-  \code{tau.sq.beta.ig}, \code{tau.sq.alpha.ig}, \code{sigma.sq.psi.ig}, and 
-  \code{sigma.sq.p.ig}. Community-level occurrence 
+  Valid tags are \code{lambda.var}, \code{beta.comm.normal},
+  \code{alpha.comm.normal}, \code{tau.sq.beta.ig}, \code{tau.sq.alpha.ig},
+  \code{sigma.sq.psi.ig}, and \code{sigma.sq.p.ig}. Community-level occurrence 
   (\code{beta.comm}) and detection (\code{alpha.comm}) regression coefficients 
   are assumed to follow a normal distribution. The hyperparameters of the 
   normal distribution are passed as a list of length two with the first
@@ -73,39 +82,40 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
   corresponding to the shape and scale parameters, which are each specified
   as vectors of length equal to the number of coefficients to be estimated 
   or a single value if all parameters are assigned the same prior. 
-  If not specified, prior shape and scale parameters are set to 0.1. The 
-  factor model fits \code{n.factors} independent latent factors. Factor variances are fixed at 1. The upper triangular elements of each \code{N x n.factors}
-  loading matrix \code{lambda} are fixed at 0. Diagonal loadings are estimated
-  and constrained to be strictly positive. Specify \code{priors$lambda.var} as
-  a positive finite numeric scalar. The default is 1.
-  Each strictly lower triangular loading has a centered normal prior with
-  this variance, and each diagonal has the corresponding normal prior
-  restricted to \eqn{(0, \infty)}. Thus \code{lambda.var} is the underlying
-  normal variance, not the variance of the half-normal distribution; the latter
-  is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}. A scalar is used for every loading matrix.
-  Loadings determine the factor contribution amplitudes.
-  Initial diagonal values may be any finite positive values, including 1.
-  If \code{inits$lambda} is omitted, initial loadings are drawn from their
-  specified priors. Use an \code{N x n.factors} matrix for loading starts.
-  With \code{inits$fix = TRUE}, chains use the same initial values; this does
-  not fix parameters during sampling. No loading proposal tuning is needed
-  because loadings use Gaussian Gibbs updates followed by joint sign orientation.
-  The first \code{n.factors} species define the triangular constraints, so
-  their order is part of the model specification.
+  If not specified, prior shape and scale parameters are set to 0.1. The
+  factor model fits \code{n.factors} independent latent factors, each with
+  variance fixed at 1. To identify the model, the upper triangular elements
+  of the \code{N x n.factors} loading matrix \code{lambda} are fixed at 0 and
+  the diagonal elements are estimated and constrained to be strictly
+  positive. The prior variance of the loadings is set with
+  \code{lambda.var}, a single positive value (default 1). Each lower
+  triangular loading has a normal prior with mean 0 and variance
+  \code{lambda.var}, and each diagonal loading has the same normal prior
+  restricted to \eqn{(0, \infty)}{(0, Inf)}, i.e., a half-normal
+  distribution. Note that \code{lambda.var} is the variance of the
+  underlying normal distribution; the variance of the half-normal
+  distribution is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}{lambda.var * (1 -
+  2/pi)}. The first \code{n.factors} species define these constraints, so
+  their order is part of the model specification. Placing common species
+  that are readily detected first generally improves convergence and mixing
+  of the loadings; see the factor models vignette on the package website for
+  guidance on ordering species.
   \code{sigma.sq.psi} and \code{sigma.sq.p} are the random 
   effect variances for any occurrence or
   detection random effects, respectively, and are assumed to follow an inverse
   Gamma distribution. The hyperparameters of the inverse-Gamma distribution
-  are passed as a list of length two with first and second elements corresponding
-  to the shape and scale parameters, respectively, which are each specified as
-  vectors of length equal to the number of random intercepts or of length one 
-  if priors are the same for all random effect variances.}
+  are passed as a list of length two with first and second elements
+  corresponding to the shape and scale parameters, respectively, which are
+  each specified as vectors of length equal to the number of random
+  intercepts or of length one if priors are the same for all random effect
+  variances.}
 
-\item{n.factors}{the number of factors to use in the latent factor model approach.
-    Typically, the number of factors is set to be small (e.g., 4-5) relative to the
-    total number of species in the community, which will lead to substantial
-    decreases in computation time. However, the value can be anywhere
-    between 1 and N (the number of species in the community).}
+\item{n.factors}{the number of factors to use in the latent factor model
+    approach. Typically, the number of factors is set to be small (e.g.,
+    4-5) relative to the total number of species in the community, which
+    will lead to substantial decreases in computation time. However, the
+    value can be anywhere between 1 and N (the number of species in the
+    community).}
 
 \item{n.samples}{the number of posterior samples to collect in each chain.}
 
@@ -123,7 +133,8 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
 \item{n.report}{the interval to report MCMC progress.}
 
 \item{n.burn}{the number of samples out of the total \code{n.samples} to 
-  discard as burn-in for each chain. By default, the first 10\% of samples is discarded.}
+  discard as burn-in for each chain. By default, the first 10\% of samples
+  is discarded.}
 
 \item{n.thin}{the thinning interval for collection of MCMC samples. The
   thinning occurs after the \code{n.burn} samples are discarded. Default 
@@ -163,7 +174,8 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
  Some of the underlying code used for generating random numbers from the
  Polya-Gamma distribution is taken from the \pkg{pgdraw} package written
  by Daniel F. Schmidt and Enes Makalic. Their code implements Algorithm
- 6 in PhD thesis of Jesse Bennett Windle (2013) \url{https://repositories.lib.utexas.edu/handle/2152/21842}.
+ 6 in PhD thesis of Jesse Bennett Windle (2013)
+ \url{https://repositories.lib.utexas.edu/handle/2152/21842}.
 }
 
 \references{
@@ -209,11 +221,16 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
   \item{alpha.samples}{a \code{coda} object of posterior samples
     for the species level detection regression coefficients.}
 
-  \item{factor.loadings}{the loading parameterization, \code{"positive-diagonal"}
-    for factor models. Fits from the former fixed-diagonal model must be refitted.}
-  \item{lambda.var}{the underlying normal prior variance used for each loading matrix.}
+  \item{factor.loadings}{the loading parameterization,
+    \code{"positive-diagonal"}. Not present in fits from spOccupancy 0.8.2
+    or earlier, in which the diagonal loadings were fixed at 1.}
+
+  \item{lambda.var}{the prior variance of the loadings (the variance of
+    the underlying normal distribution).}
+
   \item{lambda.samples}{a \code{coda} object of posterior samples
-    for the latent factor loadings.}
+    for the latent factor loadings, including the estimated diagonal
+    elements.}
 
   \item{z.samples}{a three-dimensional array of posterior samples for
     the latent occurrence values for each species.}
@@ -251,10 +268,11 @@ lfMsPGOcc(occ.formula, det.formula, data, inits, priors, n.factors,
 
   \item{ESS}{a list of effective sample sizes for some of the model parameters.}
 
-  \item{run.time}{MCMC sampler execution time reported using \code{proc.time()}.}
+  \item{run.time}{MCMC sampler execution time reported using
+    \code{proc.time()}.}
 
-  \item{k.fold.deviance}{vector of scoring rules (deviance) from k-fold cross-validation. 
-    A separate value is reported for each species. 
+  \item{k.fold.deviance}{vector of scoring rules (deviance) from k-fold
+    cross-validation. A separate value is reported for each species.
     Only included if \code{k.fold} is specified in function call.}
 
   The return object will include additional objects used for 
@@ -294,8 +312,9 @@ for (i in 1:p.det) {
 }
 n.factors <- 4
 
-dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta, alpha = alpha,
-                sp = FALSE, factor.model = TRUE, n.factors = n.factors, p.RE = p.RE)
+dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta,
+                alpha = alpha, sp = FALSE, factor.model = TRUE,
+                n.factors = n.factors, p.RE = p.RE)
 y <- dat$y
 X <- dat$X
 X.p <- dat$X.p
@@ -317,6 +336,7 @@ prior.list <- list(beta.comm.normal = list(mean = 0, var = 2.72),
                    tau.sq.beta.ig = list(a = 0.1, b = 0.1), 
                    tau.sq.alpha.ig = list(a = 0.1, b = 0.1))
 # Initial values
+# Any strictly positive diagonal is valid; 1 is used here.
 lambda.inits <- matrix(0, N, n.factors)
 diag(lambda.inits) <- 1
 lambda.inits[lower.tri(lambda.inits)] <- rnorm(sum(lower.tri(lambda.inits)))

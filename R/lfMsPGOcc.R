@@ -971,6 +971,7 @@ lfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       out$rhat$tau.sq.alpha <- rep(NA, p.det)
       out$rhat$beta <- rep(NA, p.occ * N)
       out$rhat$alpha <- rep(NA, p.det * N)
+      out$rhat$lambda.lower.tri <- rep(NA, sum(lower.tri(matrix(0, N, q), diag = TRUE)))
       if (p.det.re > 0) {
         out$rhat$sigma.sq.p <- rep(NA, p.det.re)
       }
