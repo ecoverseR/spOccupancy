@@ -20,11 +20,13 @@
   \item{coords.0}{the spatial coordinates corresponding to \code{X.0}. Note that \code{spOccupancy} assumes coordinates are specified 
   in a projected coordinate system.}
 
-  \item{n.omp.threads}{a positive integer indicating
-    the number of threads to use for SMP parallel processing. The package must
-    be compiled for OpenMP support. For most Intel-based machines, we recommend setting
-    \code{n.omp.threads} up to the number of hyperthreaded cores. 
-    Note, \code{n.omp.threads} > 1 might not work on some systems.}
+  \item{n.omp.threads}{a positive integer indicating the number of OpenMP
+    threads to use for prediction. The package must be compiled with
+    OpenMP support. The BLAS/LAPACK linked to R must support concurrent
+    calls from multiple threads; restricting BLAS to one thread does not by
+    itself ensure this. See the parallel computing details in
+    \code{\link{spOccupancy}}. Benchmark thread counts on your system;
+    additional threads need not be faster.}
  
   \item{verbose}{if \code{TRUE}, model specification and progress of the 
     sampler is printed to the screen. Otherwise, nothing is printed to

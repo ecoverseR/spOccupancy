@@ -1,9 +1,14 @@
 \name{svcMsPGOcc}
 \alias{svcMsPGOcc}
-\title{Function for Fitting Multi-Species Spatially-Varying Coefficient Occupancy Models}
+\title{Function for Fitting Multi-Species Spatially-Varying Coefficient
+  Occupancy Models}
 
 \description{
-  The function \code{svcMsPGOcc} fits multi-species spatially-varying coefficient occupancy models with species correlations (i.e., a spatially-explicit joint species distribution model with imperfect detection). We use Polya-Gamma latent variables and a spatial factor modeling approach. Models are implemented using a Nearest Neighbor Gaussian Process. 
+  The function \code{svcMsPGOcc} fits multi-species spatially-varying
+  coefficient occupancy models with species correlations (i.e., a
+  spatially-explicit joint species distribution model with imperfect
+  detection). We use Polya-Gamma latent variables and a spatial factor modeling
+  approach. Models are implemented using a Nearest Neighbor Gaussian Process.
 }
 
 \usage{
@@ -29,101 +34,114 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     right-hand side of formula is specified. See example below. Random 
     intercepts are allowed using lme4 syntax (Bates et al. 2015).}
 
-  \item{data}{a list containing data necessary for model fitting.
-    Valid tags are \code{y}, \code{occ.covs}, \code{det.covs}, 
-    \code{coords}, and \code{range.ind}. 
-    \code{y} is a three-dimensional array with first dimension equal to the 
-    number of species, second dimension equal to the number of sites, and 
-    third dimension equal to the maximum number of replicates at a given site. 
-    \code{occ.covs} is a matrix or data frame containing the variables 
-    used in the occurrence portion of the model, with \eqn{J}{J} rows for 
-    each column (variable). \code{det.covs} is a list of variables included 
-    in the detection portion of the model. Each list element is a different 
-    detection covariate, which can be site-level or observational-level. 
-    Site-level covariates are specified as a vector of length \eqn{J}{J} while 
-    observation-level covariates are specified as a matrix or data frame 
-    with the number of rows equal to \eqn{J}{J} and number of columns equal 
-    to the maximum number of replicates at a given site. \code{coords} is a 
-    \eqn{J \times 2}{J x 2} matrix of the observation coordinates. Note that 
-    \code{spOccupancy} assumes coordinates are specified in a projected coordinate system.
-    \code{range.ind} is a matrix with rows corresponding to species and columns
-    corresponding to sites, with each element taking value 1 if that site is 
-    within the range of the corresponding species and 0 if it is outside of the 
-    range. This matrix is not required, but it can be helpful to restrict the 
-    modeled area for each individual species to be within the realistic range
-    of locations for that species when estimating the model parameters. This is
-    applicable when auxiliary data sources are available on the realistic range
-    of the species.}
+  \item{data}{a list containing data necessary for model fitting. Valid tags
+    are \code{y}, \code{occ.covs}, \code{det.covs}, \code{coords}, and
+    \code{range.ind}. \code{y} is a three-dimensional array with first
+    dimension equal to the number of species, second dimension equal to the
+    number of sites, and third dimension equal to the maximum number of
+    replicates at a given site. \code{occ.covs} is a matrix or data frame
+    containing the variables used in the occurrence portion of the model, with
+    \eqn{J}{J} rows for each column (variable). \code{det.covs} is a list of
+    variables included in the detection portion of the model. Each list element
+    is a different detection covariate, which can be site-level or
+    observational-level. Site-level covariates are specified as a vector of
+    length \eqn{J}{J} while observation-level covariates are specified as a
+    matrix or data frame with the number of rows equal to \eqn{J}{J} and number
+    of columns equal to the maximum number of replicates at a given site.
+    \code{coords} is a \eqn{J \times 2}{J x 2} matrix of the observation
+    coordinates. Note that \code{spOccupancy} assumes coordinates are specified
+    in a projected coordinate system. \code{range.ind} is a matrix with rows
+    corresponding to species and columns corresponding to sites, with each
+    element taking value 1 if that site is within the range of the
+    corresponding species and 0 if it is outside of the range. This matrix is
+    not required, but it can be helpful to restrict the modeled area for each
+    individual species to be within the realistic range of locations for that
+    species when estimating the model parameters. This is applicable when
+    auxiliary data sources are available on the realistic range of the
+    species.}
 
   \item{inits}{a list with each tag corresponding to a parameter name.
-    Valid tags are \code{alpha.comm}, \code{beta.comm}, \code{beta}, 
-    \code{alpha}, \code{tau.sq.beta}, \code{tau.sq.alpha}, 
-    \code{sigma.sq.psi}, \code{sigma.sq.p}, \code{z}, 
-    \code{phi}, \code{lambda}, and \code{nu}. \code{nu} is only specified if 
-    \code{cov.model = "matern"}, and \code{sigma.sq.psi} and \code{sigma.sq.p} are
-    only specified if random effects are included in \code{occ.formula} or 
-    \code{det.formula}, respectively. The value portion of each tag is 
-    the parameter's initial value. See \code{priors} description for definition
-    of each parameter name. Additionally, the tag \code{fix} can be set to \code{TRUE} 
-    to fix the starting values across all chains. If \code{fix} is not specified
-    (the default), starting values are varied randomly across chains.}
+    Valid tags are \code{alpha.comm}, \code{beta.comm}, \code{beta},
+    \code{alpha}, \code{tau.sq.beta}, \code{tau.sq.alpha},
+    \code{sigma.sq.psi}, \code{sigma.sq.p}, \code{z},
+    \code{phi}, \code{lambda}, and \code{nu}. \code{nu} is only specified if
+    \code{cov.model = "matern"}, and \code{sigma.sq.psi} and
+    \code{sigma.sq.p} are only specified if random effects are included in
+    \code{occ.formula} or \code{det.formula}, respectively. The value
+    portion of each tag is the parameter's initial value. See \code{priors}
+    description for definition of each parameter name. \code{lambda} must
+    be a list of \code{length(svc.cols)} \code{N x n.factors} matrices, in
+    \code{svc.cols} order, each with a strictly positive diagonal (any
+    finite positive values, including 1) and an upper triangle of 0s. If
+    \code{lambda} is not specified, initial loadings are drawn from their
+    prior (see \code{priors}). Additionally, the tag \code{fix} can be set
+    to \code{TRUE} to fix the starting values across all chains. If
+    \code{fix} is not specified (the default), starting values are varied
+    randomly across chains. Setting \code{fix = TRUE} only fixes the
+    starting values; it does not hold any parameter fixed during sampling.}
 
-  \item{priors}{a list with each tag corresponding to a parameter name. 
-  Valid tags are \code{lambda.var}, \code{beta.comm.normal}, \code{alpha.comm.normal},
-  \code{tau.sq.beta.ig}, \code{tau.sq.alpha.ig}, \code{sigma.sq.psi}, 
-  \code{sigma.sq.p}, \code{phi.unif}, 
-  and \code{nu.unif}. Community-level occurrence (\code{beta.comm}) and detection 
-  (\code{alpha.comm}) regression coefficients are assumed to follow a 
-  normal distribution. The hyperparameters of the normal distribution
-  are passed as a list of length two with the first and second elements 
-  corresponding to the mean and variance of the normal distribution, 
-  which are each specified as vectors of length equal to the number of 
-  coefficients to be estimated or of length one if priors are the same for 
-  all coefficients. If not specified, prior means are set 
-  to 0 and prior variances set to 2.72. By default, community-level variance parameters 
-  for occupancy (\code{tau.sq.beta}) and detection (\code{tau.sq.alpha}) are 
-  assumed to follow an inverse Gamma distribution. The hyperparameters of 
-  the inverse gamma distribution are passed as a list of length two with 
-  the first and second elements corresponding to the shape and scale parameters,
-  which are each specified as vectors of length equal to the number of 
-  coefficients to be estimated or a single value if priors are the same for all 
-  parameters. If not specified, prior shape and scale 
-  parameters are set to 0.1. 
+  \item{priors}{a list with each tag corresponding to a parameter name.
+  Valid tags are \code{lambda.var}, \code{beta.comm.normal},
+  \code{alpha.comm.normal}, \code{tau.sq.beta.ig}, \code{tau.sq.alpha.ig},
+  \code{sigma.sq.psi.ig}, \code{sigma.sq.p.ig}, \code{phi.unif},
+  and \code{nu.unif}. Community-level occurrence (\code{beta.comm}) and
+  detection (\code{alpha.comm}) regression coefficients are assumed to
+  follow a normal distribution. The hyperparameters of the normal
+  distribution are passed as a list of length two with the first and second
+  elements corresponding to the mean and variance of the normal
+  distribution, which are each specified as vectors of length equal to the
+  number of coefficients to be estimated or of length one if priors are the
+  same for all coefficients. If not specified, prior means are set
+  to 0 and prior variances set to 2.72. By default, community-level
+  variance parameters for occupancy (\code{tau.sq.beta}) and detection
+  (\code{tau.sq.alpha}) are assumed to follow an inverse Gamma
+  distribution. The hyperparameters of the inverse gamma distribution are
+  passed as a list of length two with the first and second elements
+  corresponding to the shape and scale parameters, which are each
+  specified as vectors of length equal to the number of coefficients to be
+  estimated or a single value if priors are the same for all parameters.
+  If not specified, prior shape and scale parameters are set to 0.1.
   The spatial factor model fits \code{n.factors} independent
-  spatial processes for each spatially-varying coefficient specified in \code{svc.cols}. 
-  The spatial decay \code{phi} and smoothness \code{nu} parameters 
-  for each latent factor are assumed to follow Uniform distributions. 
-  The hyperparameters of the Uniform are passed as a list with two elements, 
-  with both elements being vectors of length \code{n.factors * length(svc.cols)} 
-  corresponding to the lower and 
-  upper support, respectively, or as a single value if the same value is assigned
-  for all factor/SVC combinations. Factor variances are fixed at 1 (the parent-GP variance for spatial
-  factors). The upper triangular elements of each \code{N x n.factors}
-  loading matrix \code{lambda} are fixed at 0. Diagonal loadings are estimated
-  and constrained to be strictly positive. Specify \code{priors$lambda.var} as
-  a positive finite scalar or a numeric vector of length \code{length(svc.cols)}, with one variance per SVC in \code{svc.cols} order. The default is 1.
-  Each strictly lower triangular loading has a centered normal prior with
-  this variance, and each diagonal has the corresponding normal prior
-  restricted to \eqn{(0, \infty)}. Thus \code{lambda.var} is the underlying
-  normal variance, not the variance of the half-normal distribution; the latter
-  is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}. A scalar is used for every loading matrix.
-  Loadings determine the factor contribution amplitudes.
-  Initial diagonal values may be any finite positive values, including 1.
-  If \code{inits$lambda} is omitted, initial loadings are drawn from their
-  specified priors. Use a list of \code{N x n.factors} loading matrices in \code{svc.cols} order.
-  With \code{inits$fix = TRUE}, chains use the same initial values; this does
-  not fix parameters during sampling. No loading proposal tuning is needed
-  because loadings use Gaussian Gibbs updates followed by joint sign orientation.
-  The first \code{n.factors} species define the triangular constraints, so
-  their order is part of the model specification.
-  \code{sigma.sq.psi} and \code{sigma.sq.p} are the random 
+  spatial processes (latent factors), each with variance fixed at 1, for
+  each spatially-varying coefficient specified in \code{svc.cols}.
+  The spatial decay \code{phi} and smoothness \code{nu} parameters
+  for each latent factor are assumed to follow Uniform distributions.
+  The hyperparameters of the Uniform are passed as a list with two
+  elements, with both elements being vectors of length
+  \code{n.factors * length(svc.cols)} corresponding to the lower and
+  upper support, respectively, or as a single value if the same value is
+  assigned for all factor/SVC combinations. Each spatially-varying
+  coefficient has its own \code{N x n.factors} loading matrix. To identify
+  the model, the upper triangular elements of each loading matrix are fixed
+  at 0 (Christensen and Amemiya 2002) and the diagonal elements are
+  estimated and constrained to be strictly positive. The prior variance of
+  the loadings is set with \code{lambda.var}, either a single positive
+  value used for all loading matrices or a vector of positive values of
+  length \code{length(svc.cols)}, with one value per loading matrix in
+  \code{svc.cols} order (default 1). Because the latent factors have unit
+  variance, \code{lambda.var} controls the prior magnitude of the spatial
+  variation in the corresponding coefficient. Within a loading matrix,
+  each lower triangular loading has a normal prior with mean 0 and
+  variance \code{lambda.var}, and each diagonal loading has the same normal
+  prior restricted to \eqn{(0, \infty)}{(0, Inf)}, i.e., a half-normal
+  distribution. Note that \code{lambda.var} is the variance of the
+  underlying normal distribution; the variance of the half-normal
+  distribution is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}{lambda.var * (1 -
+  2/pi)}. The first \code{n.factors} species define these constraints for
+  every loading matrix, so their order is part of the model specification.
+  Placing common species that are readily detected first generally
+  improves convergence and mixing of the loadings; see the factor models
+  vignette on the package website for guidance on ordering species.
+  \code{sigma.sq.psi} and \code{sigma.sq.p} are the random
   effect variances for any occurrence or
-  detection random effects, respectively, and are assumed to follow an inverse
-  Gamma distribution. The hyperparameters of the inverse-Gamma distribution
-  are passed as a list of length two with first and second elements corresponding
-  to the shape and scale parameters, respectively, which are each specified as
-  vectors of length equal to the number of random intercepts or of length one 
-  if priors are the same for all random effect variances.}
+  detection random effects, respectively, and are assumed to follow an
+  inverse Gamma distribution. The hyperparameters of the inverse-Gamma
+  distribution are passed as a list of length two with first and second
+  elements corresponding to the shape and scale parameters, respectively,
+  which are each specified as vectors of length equal to the number of
+  random intercepts or of length one if priors are the same for all random
+  effect variances. If not specified, prior shape and scale parameters are
+  set to 0.1.}
 
   \item{tuning}{a list with each tag corresponding to a parameter
     name. Valid tags are \code{phi} and \code{nu}. The value portion of each
@@ -132,14 +150,15 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     although the adaptive sampler will adjust the tuning variances separately
     for each species. See Roberts and Rosenthal (2009) for details.}
 
-  \item{svc.cols}{a vector indicating the variables whose effects will be 
-    estimated as spatially-varying coefficients. \code{svc.cols} can be an 
-    integer vector with values indicating the order of covariates specified 
-    in the model formula (with 1 being the intercept if specified), or it can 
-    be specified as a character vector with names corresponding to variable 
-    names in \code{occ.covs} (for the intercept, use \code{'(Intercept)'}). \code{svc.cols}
-    default argument of 1 results in a spatial occupancy model analogous to 
-    \code{sfMsPGOcc} (assuming an intercept is included in the model).} 
+  \item{svc.cols}{a vector indicating the variables whose effects will be
+    estimated as spatially-varying coefficients. \code{svc.cols} can be an
+    integer vector with values indicating the order of covariates specified in
+    the model formula (with 1 being the intercept if specified), or it can be
+    specified as a character vector with names corresponding to variable names
+    in \code{occ.covs} (for the intercept, use \code{'(Intercept)'}).
+    \code{svc.cols} default argument of 1 results in a spatial occupancy model
+    analogous to \code{sfMsPGOcc} (assuming an intercept is included in the
+    model).}
 
   \item{cov.model}{a quoted keyword that specifies the covariance
     function used to model the spatial dependence structure among the
@@ -152,13 +171,13 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     Finley et al. (2019) for more information. Only 
     \code{NNGP = TRUE} is currently supported.}
   
-  \item{n.neighbors}{number of neighbors used in the NNGP. Only used if 
-  \code{NNGP = TRUE}. Datta et al. (2016) showed that 15 neighbors is usually 
+  \item{n.neighbors}{number of neighbors used in the NNGP. Only used if
+  \code{NNGP = TRUE}. Datta et al. (2016) showed that 15 neighbors is usually
   sufficient, but that as few as 5 neighbors can be adequate for certain data
   sets, which can lead to even greater decreases in run time. We recommend
-  starting with 15 neighbors (the default) and if additional gains in computation
-  time are desired, subsequently compare the results with a smaller number
-  of neighbors using WAIC.}
+  starting with 15 neighbors (the default) and if additional gains in
+  computation time are desired, subsequently compare the results with a smaller
+  number of neighbors using WAIC.}
   
   \item{search.type}{a quoted keyword that specifies the type of nearest
     neighbor search algorithm. Supported method key words are: \code{"cb"} and
@@ -171,40 +190,43 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     might produce different, but equally valid, neighbor sets, 
     e.g., if data are on a grid. }
 
-  \item{std.by.sp}{a logical value indicating whether the covariates are standardized
-    separately for each species within the corresponding range for each species (\code{TRUE}) 
-    or not (\code{FALSE}). Note that if \code{range.ind} is specified in \code{data.list}, 
-    this will result in the covariates being standardized differently for each species
-    based on the sites where \code{range.ind == 1} for that given species. If \code{range.ind} is not specified 
-    and \code{std.by.sp = TRUE}, this will simply be equivalent to standardizing 
-    the covariates across all locations prior to fitting the model. Note that the covariates
-    in \code{occ.formula} should still be standardized across all locations. This can be done
-    either outside the function, or can be done by specifying \code{scale()} in the model formula 
-    around the continuous covariates.}
+  \item{std.by.sp}{a logical value indicating whether the covariates are
+    standardized separately for each species within the corresponding range for
+    each species (\code{TRUE}) or not (\code{FALSE}). Note that if
+    \code{range.ind} is specified in \code{data.list}, this will result in the
+    covariates being standardized differently for each species based on the
+    sites where \code{range.ind == 1} for that given species. If
+    \code{range.ind} is not specified and \code{std.by.sp = TRUE}, this will
+    simply be equivalent to standardizing the covariates across all locations
+    prior to fitting the model. Note that the covariates in \code{occ.formula}
+    should still be standardized across all locations. This can be done either
+    outside the function, or can be done by specifying \code{scale()} in the
+    model formula around the continuous covariates.}
 
-  \item{n.factors}{the number of factors to use in the spatial factor model approach. 
-    Note this corresponds to the number of factors used for each spatially-varying
-    coefficient that is estimated in the model.
-    Typically, the number of factors is set to be small (e.g., 4-5) relative to the 
-    total number of species in the community, which will lead to substantial 
-    decreases in computation time. However, the value can be anywhere 
-    between 1 and N (the number of species in the community).}
+  \item{n.factors}{the number of factors to use in the spatial factor model
+    approach. Note this corresponds to the number of factors used for each
+    spatially-varying coefficient that is estimated in the model. Typically,
+    the number of factors is set to be small (e.g., 4-5) relative to the total
+    number of species in the community, which will lead to substantial
+    decreases in computation time. However, the value can be anywhere between 1
+    and N (the number of species in the community).}
 
-  \item{n.batch}{the number of MCMC batches  in each chain to run for the Adaptive MCMC 
-    sampler. See Roberts and Rosenthal (2009) for details.}
+  \item{n.batch}{the number of MCMC batches in each chain to run for the
+    Adaptive MCMC sampler. See Roberts and Rosenthal (2009) for details.}
   
   \item{batch.length}{the length of each MCMC batch to run for the Adaptive 
     MCMC sampler. See Roberts and Rosenthal (2009) for details.}
   
-  \item{accept.rate}{target acceptance rate for Adaptive MCMC. Defaul is 
+  \item{accept.rate}{target acceptance rate for Adaptive MCMC. Default is 
     0.43. See Roberts and Rosenthal (2009) for details.}
   
   \item{n.omp.threads}{a positive integer indicating the number of OpenMP
-   threads to use within each chain. The package must be compiled with OpenMP
-   support. The BLAS/LAPACK linked to R must support concurrent calls from
-   multiple threads; restricting BLAS to one thread does not by itself ensure
-   this. See the parallel computing details in \code{\link{spOccupancy}}.
-   Benchmark thread counts on your system; additional threads need not be faster.}
+    threads to use within each chain. The package must be compiled with
+    OpenMP support. The BLAS/LAPACK linked to R must support concurrent
+    calls from multiple threads; restricting BLAS to one thread does not by
+    itself ensure this. See the parallel computing details in
+    \code{\link{spOccupancy}}. Benchmark thread counts on your system;
+    additional threads need not be faster.}
 
   \item{verbose}{if \code{TRUE}, messages about data preparation, 
     model specification, and progress of the sampler are printed to the screen. 
@@ -214,8 +236,9 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     MCMC progress. Note this is specified in terms of batches and not overall
     samples for spatial models.}
 
-  \item{n.burn}{the number of samples out of the total \code{n.samples} to 
-    discard as burn-in for each chain. By default, the first 10\% of samples is discarded.}
+  \item{n.burn}{the number of samples out of the total \code{n.samples} to
+    discard as burn-in for each chain. By default, the first 10\% of samples is
+    discarded.}
   
   \item{n.thin}{the thinning interval for collection of MCMC samples. The
     thinning occurs after the \code{n.burn} samples are discarded. Default 
@@ -230,7 +253,8 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
  Some of the underlying code used for generating random numbers from the
  Polya-Gamma distribution is taken from the \pkg{pgdraw} package written
  by Daniel F. Schmidt and Enes Makalic. Their code implements Algorithm
- 6 in PhD thesis of Jesse Bennett Windle (2013) \url{https://repositories.lib.utexas.edu/handle/2152/21842}.
+ 6 in PhD thesis of Jesse Bennett Windle (2013)
+ \url{https://repositories.lib.utexas.edu/handle/2152/21842}.
 }
 
 \references{
@@ -266,6 +290,10 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
   Bates, Douglas, Martin Maechler, Ben Bolker, Steve Walker (2015).
   Fitting Linear Mixed-Effects Models Using lme4. Journal of
   Statistical Software, 67(1), 1-48. \doi{10.18637/jss.v067.i01}.
+
+  Christensen, W. F., and Amemiya, Y. (2002). Latent variable analysis
+  of multivariate spatial data. \emph{Journal of the American Statistical
+  Association}, 97(457), 302-317.
 }
 
 \author{
@@ -295,13 +323,23 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     for the species level detection regression coefficients.}
 
   \item{theta.samples}{a \code{coda} object of posterior samples
-    for the species level correlation parameters for each spatially-varying coefficient.}
+    for the spatial decay parameters (and smoothness parameters if
+    \code{cov.model = "matern"}) of each latent factor within each
+    spatially-varying coefficient. Columns contain all \code{phi}
+    parameters (factors within spatially-varying coefficients), followed by
+    all \code{nu} parameters in the same order.}
 
-  \item{factor.loadings}{the loading parameterization, \code{"positive-diagonal"}
-    for factor models. Fits from the former fixed-diagonal model must be refitted.}
-  \item{lambda.var}{the underlying normal prior variance used for each loading matrix.}
+  \item{factor.loadings}{the loading parameterization,
+    \code{"positive-diagonal"}. Not present in fits from spOccupancy 0.8.2
+    or earlier, in which the diagonal loadings were fixed at 1.}
+
+  \item{lambda.var}{the prior variance of the loadings for each
+    spatially-varying coefficient (the variance of the underlying normal
+    distribution), in \code{svc.cols} order.}
+
   \item{lambda.samples}{a \code{coda} object of posterior samples
-    for the latent spatial factor loadings for each spatially-varying coefficient.}
+    for the latent spatial factor loadings for each spatially-varying
+    coefficient, including the estimated diagonal elements.}
 
   \item{z.samples}{a three-dimensional array of posterior samples for
     the latent occurrence values for each species.}
@@ -320,7 +358,7 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
     \code{occ.formula}.}
 
   \item{sigma.sq.p.samples}{a \code{coda} object of posterior samples
-    for variances of random intercpets included in the detection portion 
+    for variances of random intercepts included in the detection portion 
     of the model. Only included if random intercepts are specified in 
     \code{det.formula}.}
 
@@ -341,7 +379,8 @@ svcMsPGOcc(occ.formula, det.formula, data, inits, priors, tuning,
 
   \item{ESS}{a list of effective sample sizes for some of the model parameters.}
 
-  \item{run.time}{MCMC sampler execution time reported using \code{proc.time()}.}
+  \item{run.time}{MCMC sampler execution time reported using
+    \code{proc.time()}.}
 
   The return object will include additional objects used for 
   subsequent prediction and/or model fit evaluation. Note that detection 
@@ -396,10 +435,11 @@ factor.model <- TRUE
 cov.model <- 'spherical'
 sp <- TRUE
 
-dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta, alpha = alpha,
-                psi.RE = psi.RE, p.RE = p.RE, phi = phi, sp = sp, svc.cols = svc.cols,
-                cov.model = cov.model, n.factors = n.factors, 
-                factor.model = factor.model, range.probs = range.probs)
+dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta,
+                alpha = alpha, psi.RE = psi.RE, p.RE = p.RE, phi = phi, sp = sp,
+                svc.cols = svc.cols, cov.model = cov.model,
+                n.factors = n.factors, factor.model = factor.model,
+                range.probs = range.probs)
 
 y <- dat$y
 X <- dat$X

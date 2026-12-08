@@ -1594,6 +1594,7 @@ svcTMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       } else {
         out$rhat$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q.p.svc, q.p.svc))
       }
+      out$rhat$lambda <- rep(NA, N * q * p.svc)
       if (p.det.re > 0) {
         out$rhat$sigma.sq.p <- rep(NA, p.det.re)
       }

@@ -1354,6 +1354,7 @@ svcMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       out$rhat$beta <- rep(NA, p.occ * N)
       out$rhat$alpha <- rep(NA, p.det * N)
       out$rhat$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q.p.svc, q.p.svc))
+      out$rhat$lambda.lower.tri <- rep(list(rep(NA, sum(lower.tri(matrix(0, N, q), diag = TRUE)))), p.svc)
       if (p.det.re > 0) {
         out$rhat$sigma.sq.p <- rep(NA, p.det.re)
       }

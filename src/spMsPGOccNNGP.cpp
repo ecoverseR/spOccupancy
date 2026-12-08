@@ -54,7 +54,8 @@ void updateBF1MsRE(double *B, double *F, double *c, double *C, double *coords, i
 	F77_NAME(dsymv)(&lower, &nnIndxLU[n+i], &one, &C[mm*threadID], &nnIndxLU[n+i], &c[m*threadID], &inc, &zero, &B[nnIndxLU[i]], &inc FCONE);
 	F[i] = sigmaSq - F77_NAME(ddot)(&nnIndxLU[n+i], &B[nnIndxLU[i]], &inc, &c[m*threadID], &inc);
       }else{
-	B[i] = 0;
+        // The first site has no coefficients. B[0] belongs to the second
+        // site's neighbor list and may be written by a different worker.
 	F[i] = sigmaSq;
       }
     }
@@ -480,12 +481,18 @@ extern "C" {
     double *FCand = (double *) R_alloc(J, sizeof(double));
     double *c =(double *) R_alloc(m*nThreads*N, sizeof(double));
     double *C = (double *) R_alloc(mm*nThreads*N, sizeof(double));
-    int sizeBK = nThreads*(1.0+static_cast<int>(floor(nuB[0])));
+    // Reserve enough Bessel workspace for every spatial process, including
+    // processes whose smoothness upper bound exceeds the first bound.
+    double nuUpperMax = nuB[0];
+    for (int k = 1; k < N; k++) {
+      if (nuB[k] > nuUpperMax) nuUpperMax = nuB[k];
+    }
+    int sizeBK = nThreads * (1 + static_cast<int>(floor(nuUpperMax)));
     double *bk = (double *) R_alloc(N*sizeBK, sizeof(double));
 
     // Initiate B and F for each species
     for (i = 0; i < N; i++) {
-    updateBF1MsRE(&B[i * nIndx], &F[i*J], &c[i * m*nThreads], &C[i * mm * nThreads], coords, nnIndx, nnIndxLU, J, m, theta[sigmaSqIndx * N + i], theta[phiIndx * N + i], nu[i], covModel, &bk[i * sizeBK], nuB[0]);
+    updateBF1MsRE(&B[i * nIndx], &F[i*J], &c[i * m*nThreads], &C[i * mm * nThreads], coords, nnIndx, nnIndxLU, J, m, theta[sigmaSqIndx * N + i], theta[phiIndx * N + i], nu[i], covModel, &bk[i * sizeBK], nuB[i]);
     }
 
     /**********************************************************************
