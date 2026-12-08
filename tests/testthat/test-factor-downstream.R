@@ -1,3 +1,20 @@
+# getSVCSamples() at new sites must equal beta + Lambda w.0 for each SVC,
+# with beta indexed by the SVC's column of the occupancy design matrix.
+expect_svc_samples <- function(fit, pred, svc.cols, N, q, info) {
+  svc <- getSVCSamples(fit, pred)
+  n.post <- nrow(fit$beta.samples)
+  beta <- array(fit$beta.samples, c(n.post, N, ncol(fit$beta.samples) / N))
+  lambda <- array(fit$lambda.samples, c(n.post, N, q, length(svc.cols)))
+  for (h in seq_along(svc.cols)) {
+    expected <- array(NA_real_, dim(svc[[h]]))
+    for (s in seq_len(n.post)) {
+      expected[s, , ] <- matrix(lambda[s, , , h], N, q) %*%
+        pred$w.0.samples[s, , , h] + beta[s, , svc.cols[h]]
+    }
+    expect_equal(unname(svc[[h]]), expected, tolerance = 1e-12, info = info)
+  }
+}
+
 test_that("new-location predictions use every estimated loading diagonal", {
   models <- c("lfJSDM", "lfMsPGOcc", "sfJSDM", "sfMsPGOcc",
               "stMsPGOcc", "svcMsPGOcc", "svcTMsPGOcc")
@@ -14,6 +31,9 @@ test_that("new-location predictions use every estimated loading diagonal", {
     if (!model %in% c("lfJSDM", "lfMsPGOcc")) args$verbose <- FALSE
     set.seed(7042)
     original <- do.call(predict, args)
+    if (case$svc) {
+      expect_svc_samples(fit, original, case$args$svc.cols, case$N, case$q, model)
+    }
     index <- factor_loading_indices(case$N, case$q, case$p.svc)
     for (h in seq_len(case$p.svc)) for (k in seq_len(case$q)) {
       changed <- fit

@@ -1,5 +1,5 @@
 # Distinct bounds exercise workspace sizes beyond the first factor and SVC.
-# The validation directory includes a Valgrind reproducer of the old overflow.
+# With the old sizing (first factor's nu bound only) this test segfaults.
 test_that('spatial factor models handle heterogeneous Matern workspace sizes', {
   for (model in c('sfJSDM', 'sfMsPGOcc', 'stMsPGOcc', 'svcMsPGOcc', 'svcTMsPGOcc')) {
     case <- factor_model_case(model, q = 3L, n.samples = 40L, n.chains = 1L,

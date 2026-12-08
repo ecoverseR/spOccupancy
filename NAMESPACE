@@ -226,7 +226,7 @@ S3method("plot", "svcFpPGOcc")
 importFrom("stats", "dist", "rbinom", "rnorm", "coefficients", "glm", 
            "is.empty.model", "model.matrix", "model.response", "terms", 
            "runif", "quantile", "dbinom", "var", "rgamma", "sd", "pnorm", 
-           "rhyper", "rnbinom", "rpois", "ppois", "pbinom", "qnorm", "plogis", "qlogis")
+           "rhyper", "rnbinom", "rpois", "ppois", "pbinom", "qnorm")
 importFrom("coda", "mcmc", "gelman.diag", "mcmc.list", "effectiveSize")
 importFrom("abind", "abind")
 importFrom("RANN", "nn2")

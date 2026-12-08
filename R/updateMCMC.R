@@ -658,6 +658,7 @@ updateMCMC <- function(object, n.batch, n.samples, n.burn = 0, n.thin,
         rhat.new$theta <- rep(NA, ifelse(cov.model == 'matern', 3, 2))
       } else {
         rhat.new$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q, q))
+        rhat.new$lambda.lower.tri <- rep(NA, sum(lower.tri(matrix(0, N, q), diag = TRUE)))
       }
       if (object$psiRE > 0) {
         rhat.new$sigma.sq.psi <- rep(NA, ncol(object$sigma.sq.psi.samples))

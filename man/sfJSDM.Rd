@@ -3,7 +3,11 @@
 \title{Function for Fitting a Spatial Factor Joint Species Distribution Model}
 
 \description{
-  The function \code{sfJSDM} fits a spatially-explicit joint species distribution model. This model does not explicitly account for imperfect detection (see \code{sfMsPGOcc()}). We use Polya-Gamma latent variables and a spatial factor modeling approach. Currently, models are implemented using a Nearest Neighbor Gaussian Process.}
+  The function \code{sfJSDM} fits a spatially-explicit joint species
+  distribution model. This model does not explicitly account for imperfect
+  detection (see \code{sfMsPGOcc()}). We use Polya-Gamma latent variables and a
+  spatial factor modeling approach. Currently, models are implemented using a
+  Nearest Neighbor Gaussian Process.}
   
 \usage{
 sfJSDM(formula, data, inits, priors, tuning, 
@@ -16,8 +20,7 @@ sfJSDM(formula, data, inits, priors, tuning,
        n.chains = 1, k.fold, 
        k.fold.threads = 1, k.fold.seed = 100, 
        k.fold.only = FALSE, monitors, keep.only.mean.95, 
-       shared.spatial = FALSE,
-       init.method = c("data", "random"), init.control = list(), ...)
+       shared.spatial = FALSE, ...)
 }
 
 \arguments{
@@ -27,131 +30,117 @@ sfJSDM(formula, data, inits, priors, tuning,
     is specified. See example below. Random intercepts are allowed 
     using \pkg{lme4} syntax (Bates et al. 2015).}
   
-  \item{data}{a list containing data necessary for model fitting.
-    Valid tags are \code{y}, \code{covs}, \code{coords}, \code{range.ind}, and \code{grid.index}. \code{y}
-    is a two-dimensional array with first dimension equal to the number 
-    of species and second dimension equal to the number of sites. Note how this differs
-    from other \code{spOccupancy} functions in that \code{y} does not have any 
-    replicate surveys. This is because \code{sfJSDM} does not account for imperfect
-    detection. \code{covs} is a matrix or data frame containing the variables 
-    used in the model, with \eqn{J}{J} rows for 
-    each column (variable). \code{coords} is a matrix of the observation coordinates used
-    to estimate the SVCs for each site. \code{coords} has two columns for the 
-    easting and northing coordinate, respectively. Typically, each site in the data 
-    set will have it's own coordinate, such that \code{coords} is a \eqn{J \times 2}{J x 2} 
-    matrix and \code{grid.index} should not be specified. 
-    If you desire to estimate SVCs at some larger spatial level, 
-    e.g., if points fall within grid cells and you want to estimate an SVC for 
-    each grid cell instead of each point, \code{coords} can be specified as the coordinate for 
-    each grid cell. In such a case, \code{grid.index} is an indexing vector of length J, where each 
-    value of \code{grid.index} indicates the corresponding row in \code{coords} that the given 
-    site corresponds to. Note that \code{spOccupancy} assumes coordinates are specified 
-    in a projected coordinate system. 
-    \code{range.ind} is a matrix with rows corresponding to species and columns
-    corresponding to sites, with each element taking value 1 if that site is 
-    within the range of the corresponding species and 0 if it is outside of the 
-    range. This matrix is not required, but it can be helpful to restrict the 
-    modeled area for each individual species to be within the realistic range
-    of locations for that species when estimating the model parameters.}
+  \item{data}{a list containing data necessary for model fitting. Valid tags are
+    \code{y}, \code{covs}, \code{coords}, and \code{range.ind}. \code{y} is a
+    two-dimensional array with first dimension equal to the number of species
+    and second dimension equal to the number of sites. Note how this differs
+    from other \code{spOccupancy} functions in that \code{y} does not have any
+    replicate surveys. This is because \code{sfJSDM} does not account for
+    imperfect detection. \code{covs} is a matrix or data frame containing the
+    variables used in the model, with \eqn{J}{J} rows for each column
+    (variable). \code{coords} is a matrix of the observation coordinates used to
+    estimate the latent spatial factors for each site. \code{coords} has two
+    columns for the easting and northing coordinate, respectively, and one row
+    for each site (i.e., \code{coords} is a \eqn{J \times 2}{J x 2} matrix), in
+    the same order as the columns of \code{y}. Each site must have its own
+    unique coordinates. Note that \code{spOccupancy} assumes coordinates are
+    specified in a projected coordinate system. \code{range.ind} is a matrix
+    with rows corresponding to species and columns corresponding to sites, with
+    each element taking value 1 if that site is within the range of the
+    corresponding species and 0 if it is outside of the range. This matrix is
+    not required, but it can be helpful to restrict the modeled area for each
+    individual species to be within the realistic range of locations for that
+    species when estimating the model parameters.}
 
   \item{inits}{a list with each tag corresponding to a parameter name.
-    Valid tags are \code{beta.comm}, \code{beta},  \code{tau.sq.beta}, 
+    Valid tags are \code{beta.comm}, \code{beta}, \code{tau.sq.beta},
     \code{phi}, \code{lambda}, \code{w}, \code{beta.star},
-    \code{sigma.sq.psi}, and \code{nu}.
-    \code{nu} is only specified if \code{cov.model = "matern"}. 
-    \code{sigma.sq.psi} is only specified if
-    random intercepts are included in \code{formula}. The value portion of each tag is 
-    the parameter's initial value. See \code{priors} description for definition
-    of each parameter name. Additionally, the tag \code{fix} can be set to \code{TRUE} 
-    to fix the starting values across all chains. If \code{fix} is not specified
-    (the default), automatically generated factor starts are perturbed across
-    chains and omitted spatial parameters are drawn from their priors.
-    Explicitly supplied starts are preserved in every chain.
-    \code{w} is a finite \code{n.factors x nrow(data$coords)} matrix in
-    the original coordinate-row order.}
+    \code{sigma.sq.psi}, \code{sigma.sq}, and \code{nu}. \code{nu} is only
+    specified if \code{cov.model = "matern"}, \code{sigma.sq.psi} is only
+    specified if random intercepts are included in \code{formula}, and
+    \code{sigma.sq} is only used when \code{shared.spatial = TRUE}. The
+    value portion of each tag is the parameter's initial value. See
+    \code{priors} description for definition of each parameter name.
+    \code{lambda} must be an \code{N x n.factors} matrix with a strictly
+    positive diagonal (any finite positive values, including 1) and an
+    upper triangle of 0s; when \code{shared.spatial = TRUE}, it must be all
+    1s. If \code{lambda} is not specified, initial loadings are drawn from
+    their prior (see \code{priors}). \code{w} is a finite
+    \code{n.factors x nrow(data$coords)} matrix of factor scores in the
+    original coordinate-row order. If \code{w} is not specified, the scores
+    start at 0, and \code{w} is ignored when \code{shared.spatial = TRUE}.
+    Additionally, the tag \code{fix} can be set to \code{TRUE} to fix the
+    starting values across all chains. If \code{fix} is not specified (the
+    default), supplied starting values are used for the first chain only,
+    and starting values for later chains are varied randomly; supplied
+    factor scores \code{w} are used for every chain. Setting
+    \code{fix = TRUE} only fixes the starting values; it does not hold any
+    parameter fixed during sampling.}
 
-  \item{init.method}{initialization method for omitted factor loading and
-    score values. The default, \code{"data"}, fits regularized logistic
-    pilots, forms
-    working residuals, and uses an SVD followed by a triangular rotation and
-    positive sign orientation to construct paired starts. Omitted regression,
-    community and ordinary random-effect starts are also filled
-    from the pilot. Supplied entries always take precedence. If both
-    \code{lambda} and \code{w} are supplied, the pilot is skipped. If only one
-    is supplied, the other is estimated against the pilot residual surface.
-    \code{"random"} uses prior loading draws and zero omitted scores.
-    Spatial decay and smoothness starts retain their specified values or
-    prior draws. The method does not change the model priors or Gibbs updates.
-    \code{shared.spatial = TRUE} in \code{sfJSDM} retains its usual starts.}
-
-  \item{init.control}{named list controlling the data-based pilot:
-    \code{jitter} (default 0.05) is the normal perturbation standard deviation
-    for automatic free loadings and scores, with log-scale perturbations
-    for diagonal loadings; \code{ridge} (0.1) and \code{group.ridge} (1) are
-    positive pilot precision penalties for fixed coefficients and random
-    intercept levels; \code{em.iterations} (30) and \code{irls.iterations}
-    (40) are positive integer iteration limits. Use \code{jitter = 0} for
-    an unperturbed factor pair. These are initialization controls, not priors.
-    Unknown entries are rejected. See the \href{https://www.doserlab.com/files/spoccupancy-web/articles/factorInitialization.html}{factor initialization article}.}
-
-  \item{priors}{a list with each tag corresponding to a parameter name. 
-  Valid tags are \code{lambda.var}, \code{beta.comm.normal}, \code{tau.sq.beta.ig}, \code{phi.unif},
-  \code{nu.unif}, and \code{sigma.sq.psi.ig}. Community-level occurrence 
-  (\code{beta.comm}) regression coefficients are assumed to follow a 
-  normal distribution. The hyperparameters of the normal distribution
-  are passed as a list of length two with the first and second elements 
-  corresponding to the mean and variance of the normal distribution, 
-  which are each specified as vectors of length equal to the number of 
-  coefficients to be estimated or of length one if priors are the same for 
-  all coefficients. If not specified, prior means are set 
-  to 0 and prior variances set to 2.73. Community-level variance parameters 
-  (\code{tau.sq.beta}) are assumed to follow an 
-  inverse Gamma distribution. The hyperparameters of 
-  the inverse gamma distribution are passed as a list of length two with 
-  the first and second elements corresponding to the shape and scale parameters,
-  which are each specified as vectors of length equal to the number of 
-  coefficients to be estimated or a single value if priors are the same for all 
-  parameters. If not specified, prior shape and scale 
-  parameters are set to 0.1. If desired, the species-specific regression coefficients
-  (\code{beta}) can also be estimated indepdendently by specifying the 
-  tag \code{independent.betas = TRUE}. If specified, this will not estimate species-specific
-  coefficients as random effects from a common-community-level distribution, and rather
-  the values of \code{beta.comm} and \code{tau.sq.beta} will be fixed at the 
-  specified initial values. This is equivalent to specifying a Gaussian, independent
-  prior for each of the species-specific effects.
- The spatial factor model fits \code{n.factors} independent
-  spatial processes. The spatial decay \code{phi} and smoothness \code{nu} parameters 
-  for each latent factor are assumed to follow Uniform distributions. 
-  The hyperparameters of the Uniform are passed as a list with two elements, 
-  with both elements being vectors of length \code{n.factors} corresponding to the lower and 
-  upper support, respectively, or as a single value if the same value is assigned
-  for all factors. Factor variances are fixed at 1 (the parent-GP variance for spatial
-  factors). The upper triangular elements of each \code{N x n.factors}
-  loading matrix \code{lambda} are fixed at 0. Diagonal loadings are estimated
-  and constrained to be strictly positive. Specify \code{priors$lambda.var} as
-  a positive finite numeric scalar. The default is 1.
-  Each strictly lower triangular loading has a centered normal prior with
-  this variance, and each diagonal has the corresponding normal prior
-  restricted to \eqn{(0, \infty)}. Thus \code{lambda.var} is the underlying
-  normal variance, not the variance of the half-normal distribution; the latter
-  is \eqn{\mathrm{lambda.var}(1 - 2/\pi)}. A scalar is used for every loading matrix.
-  \code{lambda.var} is not available when \code{shared.spatial = TRUE}.
-  Loadings determine the factor contribution amplitudes.
-  Initial diagonal values may be any finite positive values, including 1.
-  Omitted loading and score starts are constructed together when
-  \code{init.method = "data"}; \code{init.method = "random"} draws loadings
-  from their specified priors and initializes omitted scores to zero. Use an \code{N x n.factors} matrix for loading starts.
-  With \code{inits$fix = TRUE}, chains use the same initial values; this does
-  not fix parameters during sampling. No loading proposal tuning is needed
-  because loadings use Gaussian Gibbs updates followed by joint sign orientation.
-  The first \code{n.factors} species define the triangular constraints, so
-  their order is part of the model specification.
-  \code{sigma.sq.psi} is the random effect variance for any random effects, and is assumed
-  to follow an inverse Gamma distribution. The hyperparameters of the inverse-Gamma distribution
-  are passed as a list of length two with first and second elements corresponding to the shape
-  and scale parameters, respectively, which are each specified as vectors of length equal to 
-  the number of random intercepts or of length one if priors are the same for all random 
-  effect variances.}
+  \item{priors}{a list with each tag corresponding to a parameter name. Valid
+    tags are \code{lambda.var}, \code{beta.comm.normal}, \code{tau.sq.beta.ig},
+    \code{phi.unif}, \code{nu.unif}, \code{sigma.sq.psi.ig}, and
+    \code{sigma.sq.ig}. Community-level
+    occurrence (\code{beta.comm}) regression coefficients are assumed to follow
+    a normal distribution. The hyperparameters of the normal distribution are
+    passed as a list of length two with the first and second elements
+    corresponding to the mean and variance of the normal distribution, which are
+    each specified as vectors of length equal to the number of coefficients to
+    be estimated or of length one if priors are the same for all coefficients.
+    If not specified, prior means are set to 0 and prior variances set to 2.72.
+    Community-level variance parameters (\code{tau.sq.beta}) are assumed to
+    follow an inverse Gamma distribution. The hyperparameters of the inverse
+    gamma distribution are passed as a list of length two with the first and
+    second elements corresponding to the shape and scale parameters, which are
+    each specified as vectors of length equal to the number of coefficients to
+    be estimated or a single value if priors are the same for all parameters. If
+    not specified, prior shape and scale parameters are set to 0.1. If desired,
+    the species-specific regression coefficients (\code{beta}) can also be
+    estimated independently by specifying the tag
+    \code{independent.betas = TRUE}. If specified, this will not estimate
+    species-specific coefficients as random effects from a
+    common-community-level distribution, and rather the values of
+    \code{beta.comm} and \code{tau.sq.beta} will be fixed at the specified
+    initial values. This is equivalent to specifying a Gaussian, independent
+    prior for each of the species-specific effects. The spatial factor model
+    fits \code{n.factors} independent spatial processes (latent factors), each
+    with variance fixed at 1. When \code{shared.spatial = TRUE}, a single
+    spatial process with variance \code{sigma.sq} is instead shared by all
+    species. The spatial decay \code{phi} and smoothness \code{nu} parameters
+    for each latent factor are assumed to follow Uniform distributions. The
+    hyperparameters of the Uniform are passed as a list with two elements, with
+    both elements being vectors of length \code{n.factors} corresponding to the
+    lower and upper support, respectively, or as a single value if the same
+    value is assigned for all factors. To identify the model, the upper
+    triangular elements of the \code{N x n.factors} loading matrix \code{lambda}
+    are fixed at 0 (Christensen and Amemiya 2002) and the diagonal elements are
+    estimated and constrained to be strictly positive. The prior variance of the
+    loadings is set with \code{lambda.var}, a single positive value (default 1).
+    Each lower triangular loading has a normal prior with mean 0 and variance
+    \code{lambda.var}, and each diagonal loading has the same normal prior
+    restricted to \eqn{(0, \infty)}{(0, Inf)}, i.e., a half-normal distribution.
+    Note that \code{lambda.var} is the variance of the underlying normal
+    distribution; the variance of the half-normal distribution is
+    \eqn{\mathrm{lambda.var}(1 - 2/\pi)}{lambda.var * (1 - 2/pi)}.
+    \code{lambda.var} is not available when \code{shared.spatial = TRUE}. The
+    first \code{n.factors} species define these constraints, so their order is
+    part of the model specification. Placing common species with broad ranges
+    first generally improves convergence and mixing of the loadings: when
+    \code{range.ind} is supplied, the diagonal loading of each of these species
+    is informed only by the sites within its range. See the factor models
+    vignette on the package website for guidance on ordering species.
+    \code{sigma.sq.psi} is the random effect variance for any random effects,
+    and is assumed to follow an inverse Gamma distribution. The hyperparameters
+    of the inverse-Gamma distribution are passed as a list of length two with
+    first and second elements corresponding to the shape and scale parameters,
+    respectively, which are each specified as vectors of length equal to the
+    number of random intercepts or of length one if priors are the same for all
+    random effect variances. \code{sigma.sq} is the variance of the shared
+    spatial process when \code{shared.spatial = TRUE}, and is assumed to
+    follow an inverse-Gamma distribution. Its hyperparameters are passed as a
+    vector of length two with the shape and scale parameters, respectively. If
+    not specified, the shape is set to 2 and the scale to 1. \code{sigma.sq.ig}
+    is ignored when \code{shared.spatial = FALSE}.}
 
   \item{tuning}{a list with each tag corresponding to a parameter
     name. Valid tags are \code{phi} and \code{nu}. The value portion of each
@@ -171,13 +160,13 @@ sfJSDM(formula, data, inits, priors, tuning,
     Finley et al. (2019) for more information. For spatial factor models, only 
     \code{NNGP = TRUE} is currently supported.}
   
-  \item{n.neighbors}{number of neighbors used in the NNGP. Only used if 
-  \code{NNGP = TRUE}. Datta et al. (2016) showed that 15 neighbors is usually 
-  sufficient, but that as few as 5 neighbors can be adequate for certain data
-  sets, which can lead to even greater decreases in run time. We recommend
-  starting with 15 neighbors (the default) and if additional gains in computation
-  time are desired, subsequently compare the results with a smaller number
-  of neighbors using WAIC or k-fold cross-validation.}
+  \item{n.neighbors}{number of neighbors used in the NNGP. Only used if
+    \code{NNGP = TRUE}. Datta et al. (2016) showed that 15 neighbors is usually
+    sufficient, but that as few as 5 neighbors can be adequate for certain data
+    sets, which can lead to even greater decreases in run time. We recommend
+    starting with 15 neighbors (the default) and if additional gains in
+    computation time are desired, subsequently compare the results with a
+    smaller number of neighbors using WAIC or k-fold cross-validation.}
   
   \item{search.type}{a quoted keyword that specifies the type of nearest
     neighbor search algorithm. Supported method key words are: \code{"cb"} and
@@ -190,30 +179,32 @@ sfJSDM(formula, data, inits, priors, tuning,
     might produce different, but equally valid, neighbor sets, 
     e.g., if data are on a grid. }
 
-  \item{std.by.sp}{a logical value indicating whether the covariates are standardized
-    separately for each species within the corresponding range for each species (\code{TRUE}) 
-    or not (\code{FALSE}). Note that if \code{range.ind} is specified in \code{data.list}, 
-    this will result in the covariates being standardized differently for each species
-    based on the sites where \code{range.ind == 1} for that given species. If \code{range.ind} is not specified 
-    and \code{std.by.sp = TRUE}, this will simply be equivalent to standardizing 
-    the covariates across all locations prior to fitting the model. Note that the covariates
-    in \code{formula} should still be standardized across all locations. This can be done
-    either outside the function, or can be done by specifying \code{scale()} in the model formula 
-    around the continuous covariates.}
+  \item{std.by.sp}{a logical value indicating whether the covariates are
+    standardized separately for each species within the corresponding range for
+    each species (\code{TRUE}) or not (\code{FALSE}). Note that if
+    \code{range.ind} is specified in \code{data.list}, this will result in the
+    covariates being standardized differently for each species based on the
+    sites where \code{range.ind == 1} for that given species. If
+    \code{range.ind} is not specified and \code{std.by.sp = TRUE}, this will
+    simply be equivalent to standardizing the covariates across all locations
+    prior to fitting the model. Note that the covariates in \code{formula}
+    should still be standardized across all locations. This can be done either
+    outside the function, or can be done by specifying \code{scale()} in the
+    model formula around the continuous covariates.}
 
-  \item{n.factors}{the number of factors to use in the spatial factor model approach. 
-    Typically, the number of factors is set to be small (e.g., 4-5) relative to the 
-    total number of species in the community, which will lead to substantial 
-    decreases in computation time. However, the value can be anywhere 
-    between 1 and N (the number of species in the community).}
+  \item{n.factors}{the number of factors to use in the spatial factor model
+    approach. Typically, the number of factors is set to be small (e.g., 4-5)
+    relative to the total number of species in the community, which will lead to
+    substantial decreases in computation time. However, the value can be
+    anywhere between 1 and N (the number of species in the community).}
 
-  \item{n.batch}{the number of MCMC batches  in each chain to run for the Adaptive MCMC 
-    sampler. See Roberts and Rosenthal (2009) for details.}
+  \item{n.batch}{the number of MCMC batches in each chain to run for the
+    Adaptive MCMC sampler. See Roberts and Rosenthal (2009) for details.}
   
   \item{batch.length}{the length of each MCMC batch to run for the Adaptive 
     MCMC sampler. See Roberts and Rosenthal (2009) for details.}
   
-  \item{accept.rate}{target acceptance rate for Adaptive MCMC. Defaul is 
+  \item{accept.rate}{target acceptance rate for Adaptive MCMC. Default is 
     0.43. See Roberts and Rosenthal (2009) for details.}
   
   \item{n.omp.threads}{a positive integer indicating the number of OpenMP
@@ -232,8 +223,9 @@ sfJSDM(formula, data, inits, priors, tuning,
     MCMC progress. Note this is specified in terms of batches and not overall
     samples for spatial models.}
 
-  \item{n.burn}{the number of samples out of the total \code{n.samples} to 
-    discard as burn-in for each chain. By default, the first 10\% of samples is discarded.}
+  \item{n.burn}{the number of samples out of the total \code{n.samples} to
+    discard as burn-in for each chain. By default, the first 10\% of samples is
+    discarded.}
   
   \item{n.thin}{the thinning interval for collection of MCMC samples. The
     thinning occurs after the \code{n.burn} samples are discarded. Default 
@@ -241,17 +233,17 @@ sfJSDM(formula, data, inits, priors, tuning,
 
   \item{n.chains}{the number of chains to run in sequence.}
 
-  \item{k.fold}{specifies the number of \emph{k} folds for cross-validation. 
-    If not specified as an argument, then cross-validation is not performed
-    and \code{k.fold.threads} and \code{k.fold.seed} are ignored. In \emph{k}-fold
-    cross-validation, the data specified in \code{data} is randomly
-    partitioned into \emph{k} equal sized subsamples. Of the \emph{k} subsamples, 
-    \emph{k} - 1 subsamples are used to fit the model and the remaining \emph{k}
-    samples are used for prediction. The cross-validation process is repeated 
-    \emph{k} times (the folds). As a scoring rule, we use the model deviance 
-    as described in Hooten and Hobbs (2015). Cross-validation is performed
-    after the full model is fit using all the data. Cross-validation results
-    are reported in the \code{k.fold.deviance} object in the return list.}
+  \item{k.fold}{specifies the number of \emph{k} folds for cross-validation. If
+    not specified as an argument, then cross-validation is not performed and
+    \code{k.fold.threads} and \code{k.fold.seed} are ignored. In \emph{k}-fold
+    cross-validation, the data specified in \code{data} is randomly partitioned
+    into \emph{k} equal sized subsamples. Of the \emph{k} subsamples, \emph{k} -
+    1 subsamples are used to fit the model and the remaining \emph{k} samples
+    are used for prediction. The cross-validation process is repeated \emph{k}
+    times (the folds). As a scoring rule, we use the model deviance as described
+    in Hooten and Hobbs (2015). Cross-validation is performed after the full
+    model is fit using all the data. Cross-validation results are reported in
+    the \code{k.fold.deviance} object in the return list.}
   
   \item{k.fold.threads}{number of threads to use for cross-validation. If 
     \code{k.fold.threads > 1} parallel processing is accomplished using the 
@@ -265,34 +257,37 @@ sfJSDM(formula, data, inits, priors, tuning,
     cross-validation (\code{TRUE}) or perform cross-validation after fitting 
     the full model (\code{FALSE}). Default value is \code{FALSE}.} 
 
-  \item{monitors}{a character vector used to indicate if only a subset of the model
-    model parameters are desired to be monitored. If posterior samples of all parameters
-    are desired, then don't specify the argument (this is the default). When working
-    with a large number of species and/or sites, the full model object can be quite
-    large, and so this argument can be used to only return samples of specific 
-    parameters to help reduce the size of this resulting object. Valid tags include
-    \code{beta.comm}, \code{tau.sq.beta}, \code{beta}, \code{z}, \code{psi}, \code{lambda}, 
-    \code{theta}, \code{w}, \code{like} (used for WAIC calculation), 
-    \code{beta.star}, \code{sigma.sq.psi}. Note that if all parameters are not returned, 
-    subsequent functions that require the model object may not work. We only recommend
-    specifying this option when working with large data sets (e.g., > 100 species and/or 
-    > 10,000 sites).} 
+  \item{monitors}{a character vector used to indicate if only a subset of the
+    model parameters are desired to be monitored. If posterior samples of
+    all parameters are desired, then don't specify the argument (this is the
+    default). When working with a large number of species and/or sites, the full
+    model object can be quite large, and so this argument can be used to only
+    return samples of specific parameters to help reduce the size of this
+    resulting object. Valid tags include \code{beta.comm}, \code{tau.sq.beta},
+    \code{beta}, \code{z}, \code{psi}, \code{lambda}, \code{theta}, \code{w},
+    \code{like} (used for WAIC calculation), \code{beta.star},
+    \code{sigma.sq.psi}. Note that if all parameters are not returned,
+    subsequent functions that require the model object may not work. We only
+    recommend specifying this option when working with large data sets (e.g., >
+    100 species and/or > 10,000 sites).}
 
   \item{keep.only.mean.95}{not currently supported.}
 
-  \item{shared.spatial}{a logical value used to specify whether a common spatial process 
-  should be estimated for all species instead of the factor modeling approach. If true, 
-  a spatial variance parameter \code{sigma.sq} is estimated for the model, which can 
-  be specified in the initial values and prior distributions (\code{sigma.sq.ig}).}
+  \item{shared.spatial}{a logical value used to specify whether a common spatial
+    process should be estimated for all species instead of the factor modeling
+    approach. If true, a spatial variance parameter \code{sigma.sq} is estimated
+    for the model, which can be specified in the initial values and prior
+    distributions (\code{sigma.sq.ig}).}
   
   \item{...}{currently no additional arguments}
 }
 
 \note{
  Some of the underlying code used for generating random numbers from the
- Polya-Gamma distribution is taken from the \pkg{pgdraw} package written
- by Daniel F. Schmidt and Enes Makalic. Their code implements Algorithm
- 6 in PhD thesis of Jesse Bennett Windle (2013) \url{https://repositories.lib.utexas.edu/handle/2152/21842}.
+ Polya-Gamma distribution is taken from the \pkg{pgdraw} package written by
+ Daniel F. Schmidt and Enes Makalic. Their code implements Algorithm 6 in PhD
+ thesis of Jesse Bennett Windle (2013)
+ \url{https://repositories.lib.utexas.edu/handle/2152/21842}.
 }
 
 \references{
@@ -306,8 +301,9 @@ sfJSDM(formula, data, inits, priors, tuning,
   Gaussian Processes. \emph{Journal of Computational and Graphical
     Statistics}, \doi{10.1080/10618600.2018.1537924}.
 
-  Finley, A. O., Datta, A., and Banerjee, S. (2020). spNNGP R package 
-  for nearest neighbor Gaussian process models. \emph{arXiv} preprint arXiv:2001.09111.
+  Finley, A. O., Datta, A., and Banerjee, S. (2020). spNNGP R package for
+  nearest neighbor Gaussian process models. \emph{arXiv} preprint
+  arXiv:2001.09111.
 
   Polson, N.G., J.G. Scott, and J. Windle. (2013) Bayesian Inference for
   Logistic Models Using Polya-Gamma Latent Variables.
@@ -323,9 +319,9 @@ sfJSDM(formula, data, inits, priors, tuning,
   Hooten, M. B., and Hobbs, N. T. (2015). A guide to Bayesian model 
   selection for ecologists. \emph{Ecological Monographs}, 85(1), 3-28.
 
-  Christensen, W. F., and Amemiya, Y. (2002). Latent variable analysis 
-  of multivariate spatial data. \emph{Journal of the American Statistical Association}, 
-  97(457), 302-317.
+  Christensen, W. F., and Amemiya, Y. (2002). Latent variable analysis of
+  multivariate spatial data.
+  \emph{Journal of the American Statistical Association}, 97(457), 302-317.
 
 }
 
@@ -335,11 +331,6 @@ sfJSDM(formula, data, inits, priors, tuning,
 }
 
 \value{
-The returned \code{initialization} list records the method, controls, pilot
-elapsed seconds, rank-deficient fallback flag, automatically filled entries,
-and supplied or pilot-generated first-chain input starts (in the original
-coordinate order). Separately drawn prior starts are not included in this list.
-
   An object of class \code{sfJSDM} that is a list comprised of: 
 
   \item{beta.comm.samples}{a \code{coda} object of posterior samples
@@ -354,12 +345,20 @@ coordinate order). Separately drawn prior starts are not included in this list.
   \item{theta.samples}{a \code{coda} object of posterior samples
     for the species level correlation parameters.}
 
-  \item{factor.loadings}{the loading parameterization, \code{"positive-diagonal"}
-    for factor models, or \code{"shared"} when \code{shared.spatial = TRUE}.
-    Fits from the former fixed-diagonal factor model must be refitted.}
-  \item{lambda.var}{the underlying normal prior variance used for each loading matrix.}
+  \item{factor.loadings}{the loading parameterization:
+    \code{"positive-diagonal"} for factor models, or \code{"shared"} when
+    \code{shared.spatial = TRUE}. Factor models fit with spOccupancy 0.8.2
+    or earlier (diagonal loadings fixed at 1) cannot be continued with
+    \code{updateMCMC()} and must be refit.}
+
+  \item{lambda.var}{the prior variance of the loadings (the variance of
+    the underlying normal distribution). Equal to 1 and unused when
+    \code{shared.spatial = TRUE}.}
+
   \item{lambda.samples}{a \code{coda} object of posterior samples
-    for the latent spatial factor loadings.}
+    for the latent spatial factor loadings, including the estimated
+    diagonal elements. All loadings are fixed at 1 when
+    \code{shared.spatial = TRUE}.}
 
   \item{psi.samples}{a three-dimensional array of posterior samples for
     the latent occurrence probability values for each species.}
@@ -389,14 +388,15 @@ coordinate order). Separately drawn prior starts are not included in this list.
 
   \item{ESS}{a list of effective sample sizes for some of the model parameters.}
 
-  \item{run.time}{MCMC sampler execution time reported using \code{proc.time()}.}
+  \item{run.time}{MCMC sampler execution time reported using
+    \code{proc.time()}.}
 
-  \item{k.fold.deviance}{vector of scoring rules (deviance) from k-fold cross-validation. 
-    A separate value is reported for each species. 
-    Only included if \code{k.fold} is specified in function call.}
+  \item{k.fold.deviance}{vector of scoring rules (deviance) from k-fold
+    cross-validation. A separate value is reported for each species. Only
+    included if \code{k.fold} is specified in function call.}
 
-  The return object will include additional objects used for 
-  subsequent prediction and/or model fit evaluation. Note that detection probability
+  The return object will include additional objects used for subsequent
+  prediction and/or model fit evaluation. Note that detection probability
   estimated values are not included in the model object, but can be extracted
   using \code{fitted()}.
 }
@@ -434,7 +434,8 @@ phi <- rep(3 / .7, n.factors)
 sigma.sq <- rep(2, n.factors)
 nu <- rep(2, n.factors)
 
-dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta, alpha = alpha,
+dat <- simMsOcc(J.x = J.x, J.y = J.y, n.rep = n.rep, N = N, beta = beta,
+                alpha = alpha,
                 psi.RE = psi.RE, p.RE = p.RE, sp = TRUE, sigma.sq = sigma.sq,
                 phi = phi, nu = nu, cov.model = 'matern', factor.model = TRUE,
                 n.factors = n.factors)

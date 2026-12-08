@@ -8,12 +8,9 @@ sfJSDM <- function(formula, data, inits, priors,
                    n.thin = 1, n.chains = 1, 
                    k.fold, k.fold.threads = 1, k.fold.seed = 100, 
                    k.fold.only = FALSE, monitors, 
-                   keep.only.mean.95, shared.spatial = FALSE,
-                   init.method = c("data", "random"), init.control = list(), ...){
+                   keep.only.mean.95, shared.spatial = FALSE, ...){
 
   ptm <- proc.time()
-  init.method <- match.arg(init.method)
-  init.control <- .factorInitControl(init.control)
 
   logit <- function(theta, a = 0, b = 1) {log((theta-a)/(b-theta))}
   logit.inv <- function(z, a = 0, b = 1) {b-(b-a)/(1+exp(z))}
@@ -74,6 +71,10 @@ sfJSDM <- function(formula, data, inits, priors,
     stop("error: coords must be specified in data for a spatial occupancy model.")
   }
   coords <- as.matrix(data$coords)
+  if (nrow(coords) != ncol(y)) {
+    stop(paste("error: coords must have one row for each site (", ncol(y),
+               " rows), but it has ", nrow(coords), " rows.", sep = ''))
+  }
   # Check if all spatial coordinates are unique. 
   unique.coords <- unique(data$coords)
   if (nrow(unique.coords) < nrow(data$coords)) {
@@ -463,15 +464,6 @@ sfJSDM <- function(formula, data, inits, priors,
     inits <- list()
   }
   names(inits) <- tolower(names(inits))
-  inits.user <- inits
-  init.result <- list(inits = inits, fallback = FALSE, seconds = 0)
-  if (init.method == "data" && !shared.spatial) {
-    y.init <- y.big
-    y.init[range.ind == 0] <- NA
-    init.result <- .factorDataInits(inits, y.init, X.big, q, X.re,
-      ord = ord, control = init.control, independent.betas = ind.betas)
-    inits <- init.result$inits
-  }
   # beta.comm -----------------------
   # ORDER: a p.occ vector ordered by the effects in the formula.
   if ("beta.comm" %in% names(inits)) {
@@ -684,7 +676,10 @@ sfJSDM <- function(formula, data, inits, priors,
       }
     }
   } else {
-    # Just set initial W values to 0. 
+    if ("w" %in% names(inits)) {
+      message("w specified in inits. This is ignored when shared.spatial = TRUE\n")
+    }
+    # Just set initial W values to 0.
     w.inits <- rep(0, J)
   }
   storage.mode(w.inits) <- "double"
@@ -920,44 +915,28 @@ sfJSDM <- function(formula, data, inits, priors,
     out <- list()
     if (!k.fold.only) {
       for (i in 1:n.chains) {
-        # Only omitted starts are redrawn for subsequent chains.
+        # Change initial values if i > 1
         if ((i > 1) & (!fix.inits)) {
-          if (!ind.betas && !"beta.comm" %in% names(inits)) {
-            beta.comm.inits <- c(rnorm(p.occ, mu.beta.comm, sqrt(sigma.beta.comm)))
+          if (!ind.betas) {
+            beta.comm.inits <- rnorm(p.occ, mu.beta.comm, sqrt(sigma.beta.comm))
+            tau.sq.beta.inits <- runif(p.occ, 0.5, 10)
           }
-          if (!ind.betas && !"tau.sq.beta" %in% names(inits)) {
-            tau.sq.beta.inits <- c(runif(p.occ, 0.5, 10))
-          }
-          if (!"beta" %in% names(inits)) {
-            beta.inits <- c(matrix(rnorm(N * p.occ, beta.comm.inits,
-              sqrt(tau.sq.beta.inits)), N, p.occ))
-          }
-          if (!shared.spatial && !"lambda" %in% names(inits)) {
+          beta.inits <- matrix(rnorm(N * p.occ, beta.comm.inits, 
+                                     sqrt(tau.sq.beta.inits)), N, p.occ)
+          beta.inits <- c(beta.inits)
+          if (!shared.spatial) {
             lambda.inits <- c(.initialFactorLoadings(N, q, var.lambda))
-          }
-          if (!"phi" %in% names(inits)) {
-            phi.inits <- c(runif(q, phi.a, phi.b))
-          }
-          if (cov.model == "matern" && !"nu" %in% names(inits)) {
-            nu.inits <- c(runif(q, nu.a, nu.b))
-          }
-          if (p.occ.re > 0 && !"sigma.sq.psi" %in% names(inits)) {
-            sigma.sq.psi.inits <- c(runif(p.occ.re, 0.5, 10))
-          }
-          if (p.occ.re > 0 && !"beta.star" %in% names(inits)) {
-            beta.star.inits <- c(rep(rnorm(n.occ.re, 0,
-              sqrt(sigma.sq.psi.inits[beta.star.indx + 1])), N))
-          }
-          if (shared.spatial && !"sigma.sq" %in% names(inits)) {
+          } else {
             sigma.sq.inits <- runif(1, 0.1, 5)
           }
-          if (!is.null(init.result$pair)) {
-            pair <- .factorJitter(init.result$pair$lambda, init.result$pair$w,
-              !"lambda" %in% names(inits.user), !"w" %in% names(inits.user),
-              init.control$jitter)
-            lambda.inits <- as.double(pair$lambda)
-            w.inits <- pair$w[, ord, drop = FALSE]
-            storage.mode(w.inits) <- "double"
+          phi.inits <- runif(q, phi.a, phi.b)
+          if (cov.model == 'matern') {
+            nu.inits <- runif(q, nu.a, nu.b)
+          }
+          if (p.occ.re > 0) {
+            sigma.sq.psi.inits <- runif(p.occ.re, 0.5, 10)
+            beta.star.inits <- rnorm(n.occ.re, 0, sqrt(sigma.sq.psi.inits[beta.star.indx + 1]))
+            beta.star.inits <- rep(beta.star.inits, N)
           }
         }
 
@@ -1030,6 +1009,7 @@ sfJSDM <- function(formula, data, inits, priors,
           out$rhat$theta <- rep(NA, ifelse(cov.model == 'matern', 3, 2))
 	} else {
           out$rhat$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q, q))
+          out$rhat$lambda.lower.tri <- rep(NA, sum(lower.tri(matrix(0, N, q), diag = TRUE)))
 	}
         if (p.occ.re > 0) {
           out$rhat$sigma.sq.psi <- rep(NA, p.occ.re)
@@ -1208,11 +1188,6 @@ sfJSDM <- function(formula, data, inits, priors,
       out$n.thin <- n.thin
       out$n.burn <- n.burn
       out$n.chains <- n.chains
-      out$initialization <- list(method = init.method, control = init.control,
-        seconds = init.result$seconds, fallback = init.result$fallback,
-        automatic = setdiff(names(inits), names(inits.user)),
-        inits = init.result$inits)
-      if (shared.spatial) out$initialization$method <- "random"
       out$monitors <- monitors
       out$species.sds <- species.sds
       out$species.means <- species.means
@@ -1311,37 +1286,6 @@ sfJSDM <- function(formula, data, inits, priors,
 	  beta.star.inits.fit <- beta.star.inits
 	  re.level.names.fit <- re.level.names
 	}
-        # Refit the pilot on training observations only. User-supplied starts
-        # are subset to the training coordinates and random-effect levels.
-        if (init.method == "data" && !shared.spatial) {
-          inits.fit <- inits.user
-          if ("w" %in% names(inits.fit)) {
-            inits.fit$w <- inits.fit$w[, ord, drop = FALSE][, -curr.set, drop = FALSE]
-          }
-          if ("beta.star" %in% names(inits.fit) && is.matrix(inits.fit$beta.star)) {
-            inits.fit$beta.star <- inits.fit$beta.star[, match(beta.level.indx.fit,
-              beta.level.indx), drop = FALSE]
-          }
-          init.fit <- .factorDataInits(inits.fit, y.big.fit, X.big.fit, q,
-            X.re.fit, control = init.control, independent.betas = ind.betas)$inits
-          if ("beta" %in% names(init.fit)) {
-            beta.inits <- rep(as.double(init.fit$beta), length.out = N * p.occ)
-          }
-          if ("beta.comm" %in% names(init.fit)) {
-            beta.comm.inits <- rep(as.double(init.fit$beta.comm), length.out = p.occ)
-          }
-          if ("tau.sq.beta" %in% names(init.fit)) {
-            tau.sq.beta.inits <- rep(as.double(init.fit$tau.sq.beta), length.out = p.occ)
-          }
-          if ("lambda" %in% names(init.fit)) lambda.inits <- as.double(init.fit$lambda)
-          if ("sigma.sq.psi" %in% names(init.fit)) {
-            sigma.sq.psi.inits <- rep(as.double(init.fit$sigma.sq.psi), length.out = max(1L, p.occ.re))
-          }
-          if ("w" %in% names(init.fit)) w.inits.fit <- init.fit$w
-          if ("beta.star" %in% names(init.fit)) {
-            beta.star.inits.fit <- as.double(t(matrix(init.fit$beta.star, N, n.occ.re.fit)))
-          }
-        }
         verbose.fit <- FALSE
         n.omp.threads.fit <- 1
         # Don't need to reorder things, since they are already sorted by 

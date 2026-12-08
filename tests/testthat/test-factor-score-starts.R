@@ -12,7 +12,6 @@ test_that("score starts require finite factors-by-location matrices", {
 test_that("explicit zero scores reproduce the default and nonzero starts are used", {
   for (model in c('sfJSDM', 'sfMsPGOcc')) {
     case <- factor_model_case(model, n.samples = 80L, n.chains = 1L)
-    case$args$init.method <- "random"
     set.seed(510)
     zero <- do.call(get(model), case$args)
     case$args$inits$w <- matrix(0, case$q, case$J)
@@ -57,5 +56,89 @@ test_that("single-factor score matrices are retained during coordinate ordering"
     case <- factor_model_case(model, q = 1L, n.samples = 80L, n.chains = 1L)
     case$args$inits$w <- matrix(seq(-1, 1, length.out = case$J), 1)
     expect_true(all(is.finite(do.call(get(model), case$args)$w.samples)))
+  }
+})
+
+test_that("supplied loadings are used for chain 1 only and scores for every chain", {
+  for (model in c("sfJSDM", "sfMsPGOcc")) {
+    case <- factor_model_case(model, n.samples = 80L, n.chains = 2L)
+    args <- case$args
+    args$inits$w <- matrix(seq(-1, 1, length.out = case$q * case$J), case$q)
+    args$inits$fix <- FALSE
+    # Capture the real native calls, retaining ordinary sampling and RNG use.
+    calls <- list()
+    f <- get(model)
+    local <- new.env(parent = environment(f))
+    local$.Call <- function(...) {
+      x <- list(...)
+      if (identical(x[[1]], paste0(model, "NNGP"))) {
+        calls[[length(calls) + 1L]] <<- unserialize(serialize(x, NULL))
+      }
+      do.call(base::.Call, x)
+    }
+    environment(f) <- local
+    invisible(do.call(f, args))
+    expect_length(calls, 2)
+    # Positions are verified against the registered native signatures.
+    loading.position <- if (model == "sfJSDM") 18L else 26L
+    score.position <- if (model == "sfJSDM") 23L else 66L
+    expect_identical(as.double(calls[[1]][[loading.position]]),
+                     as.double(args$inits$lambda))
+    expect_false(identical(as.double(calls[[1]][[loading.position]]),
+                           as.double(calls[[2]][[loading.position]])))
+    expect_identical(calls[[1]][[score.position]], calls[[2]][[score.position]])
+    # inits$fix = TRUE keeps the supplied loadings for every chain.
+    args$inits$fix <- TRUE
+    calls <- list()
+    invisible(do.call(f, args))
+    expect_identical(as.double(calls[[1]][[loading.position]]),
+                     as.double(calls[[2]][[loading.position]]))
+  }
+})
+
+test_that("integer pairs and scalar nuisance starts remain valid native inputs", {
+  for (model in c("sfJSDM", "sfMsPGOcc")) {
+    case <- factor_model_case(model, n.samples = 80L, n.chains = 2L)
+    args <- case$args
+    L <- matrix(0L, case$N, case$q)
+    diag(L) <- 1L
+    args$inits <- list(lambda = L, beta = 0, beta.comm = 0, tau.sq.beta = 1,
+                       fix = FALSE)
+    # Integer loading starts reach every chain as numeric native arguments.
+    fit <- do.call(get(model), args)
+    expect_true(all(is.finite(fit$lambda.samples)))
+    args$inits <- list(w = matrix(0L, case$q, case$J), fix = FALSE)
+    fit <- do.call(get(model), args)
+    expect_true(all(is.finite(fit$w.samples)))
+    args$inits <- list(lambda = L, w = matrix(0L, case$q, case$J),
+                       beta = 0, beta.comm = 0, tau.sq.beta = 1, fix = TRUE)
+    if (model == "sfMsPGOcc") {
+      args$inits$alpha <- 0
+      args$inits$alpha.comm <- 0
+      args$inits$tau.sq.alpha <- 1
+    }
+    args$k.fold <- 2L
+    args$k.fold.only <- TRUE
+    # Inspect actual native dimensions without relying on noisy small-run CV scores.
+    f <- get(model)
+    local <- new.env(parent = environment(f))
+    local$registerDoParallel <- function(...) foreach::registerDoSEQ()
+    calls <- list()
+    local$.Call <- function(...) {
+      x <- list(...)
+      if (identical(x[[1]], paste0(model, "NNGP"))) {
+        calls[[length(calls) + 1L]] <<- x
+      }
+      do.call(base::.Call, x)
+    }
+    environment(f) <- local
+    invisible(do.call(f, args))
+    expect_length(calls, 2)
+    for (x in calls) {
+      beta.position <- if (model == "sfJSDM") 14L else 18L
+      expect_length(x[[beta.position]], case$N * 2L)
+      score.position <- if (model == "sfJSDM") 23L else 66L
+      expect_type(x[[score.position]], "double")
+    }
   }
 })

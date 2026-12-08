@@ -6,12 +6,9 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
                       n.burn = round(.10 * n.batch * batch.length), 
                       n.thin = 1, n.chains = 1, 
                       k.fold, k.fold.threads = 1, 
-                      k.fold.seed = 100, k.fold.only = FALSE,
-                      init.method = c("data", "random"), init.control = list(), ...){
+                      k.fold.seed = 100, k.fold.only = FALSE, ...){
 
   ptm <- proc.time()
-  init.method <- match.arg(init.method)
-  init.control <- .factorInitControl(init.control)
 
   logit <- function(theta, a = 0, b = 1) {log((theta-a)/(b-theta))}
   logit.inv <- function(z, a = 0, b = 1) {b-(b-a)/(1+exp(z))}
@@ -761,15 +758,6 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     inits <- list()
   }
   names(inits) <- tolower(names(inits))
-  inits.user <- inits
-  init.result <- list(inits = inits, fallback = FALSE, seconds = 0)
-  if (init.method == "data") {
-    init.result <- .factorDataInits(inits, y.big, X, q, X.re, X.p, X.p.re,
-      det.index = if (binom) NULL else names.long,
-      grid.index = grid.index.r, ord = ord, site.ord = long.ord,
-      control = init.control)
-    inits <- init.result$inits
-  }
   # z -------------------------------
   # ORDER: an N x J matrix sent in as a column-major vector ordered by site, then species
   #        within site. 
@@ -1281,58 +1269,32 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
     out <- list()
     if (!k.fold.only) {
       for (i in 1:n.chains) {
-        # Only omitted starts are redrawn for subsequent chains.
+        # Change initial values if i > 1
         if ((i > 1) & (!fix.inits)) {
-          if (!"beta.comm" %in% names(inits)) {
-            beta.comm.inits <- c(rnorm(p.occ, mu.beta.comm, sqrt(sigma.beta.comm)))
+          beta.comm.inits <- rnorm(p.occ, mu.beta.comm, sqrt(sigma.beta.comm))
+          alpha.comm.inits <- rnorm(p.det, mu.alpha.comm, sqrt(sigma.alpha.comm))
+          tau.sq.beta.inits <- runif(p.occ, 0.5, 10)
+          tau.sq.alpha.inits <- runif(p.det, 0.5, 10)
+          beta.inits <- matrix(rnorm(N * p.occ, beta.comm.inits, 
+                                     sqrt(tau.sq.beta.inits)), N, p.occ)
+          beta.inits <- c(beta.inits)
+          alpha.inits <- matrix(rnorm(N * p.det, alpha.comm.inits, 
+                                      sqrt(tau.sq.alpha.inits)), N, p.det)
+          alpha.inits <- c(alpha.inits)
+          lambda.inits <- c(.initialFactorLoadings(N, q, var.lambda))
+          phi.inits <- runif(q, phi.a, phi.b)
+          if (cov.model == 'matern') {
+            nu.inits <- runif(q, nu.a, nu.b)
           }
-          if (!"tau.sq.beta" %in% names(inits)) {
-            tau.sq.beta.inits <- c(runif(p.occ, 0.5, 10))
+          if (p.det.re > 0) {
+            sigma.sq.p.inits <- runif(p.det.re, 0.5, 10)
+            alpha.star.inits <- rnorm(n.det.re, 0, sqrt(sigma.sq.p.inits[alpha.star.indx + 1]))
+            alpha.star.inits <- rep(alpha.star.inits, N)
           }
-          if (!"beta" %in% names(inits)) {
-            beta.inits <- c(matrix(rnorm(N * p.occ, beta.comm.inits,
-              sqrt(tau.sq.beta.inits)), N, p.occ))
-          }
-          if (!"lambda" %in% names(inits)) {
-            lambda.inits <- c(.initialFactorLoadings(N, q, var.lambda))
-          }
-          if (!"phi" %in% names(inits)) {
-            phi.inits <- c(runif(q, phi.a, phi.b))
-          }
-          if (cov.model == "matern" && !"nu" %in% names(inits)) {
-            nu.inits <- c(runif(q, nu.a, nu.b))
-          }
-          if (p.occ.re > 0 && !"sigma.sq.psi" %in% names(inits)) {
-            sigma.sq.psi.inits <- c(runif(p.occ.re, 0.5, 10))
-          }
-          if (p.occ.re > 0 && !"beta.star" %in% names(inits)) {
-            beta.star.inits <- c(rep(rnorm(n.occ.re, 0,
-              sqrt(sigma.sq.psi.inits[beta.star.indx + 1])), N))
-          }
-          if (!"alpha.comm" %in% names(inits)) {
-            alpha.comm.inits <- c(rnorm(p.det, mu.alpha.comm, sqrt(sigma.alpha.comm)))
-          }
-          if (!"tau.sq.alpha" %in% names(inits)) {
-            tau.sq.alpha.inits <- c(runif(p.det, 0.5, 10))
-          }
-          if (!"alpha" %in% names(inits)) {
-            alpha.inits <- c(matrix(rnorm(N * p.det, alpha.comm.inits,
-              sqrt(tau.sq.alpha.inits)), N, p.det))
-          }
-          if (p.det.re > 0 && !"sigma.sq.p" %in% names(inits)) {
-            sigma.sq.p.inits <- c(runif(p.det.re, 0.5, 10))
-          }
-          if (p.det.re > 0 && !"alpha.star" %in% names(inits)) {
-            alpha.star.inits <- c(rep(rnorm(n.det.re, 0,
-              sqrt(sigma.sq.p.inits[alpha.star.indx + 1])), N))
-          }
-          if (!is.null(init.result$pair)) {
-            pair <- .factorJitter(init.result$pair$lambda, init.result$pair$w,
-              !"lambda" %in% names(inits.user), !"w" %in% names(inits.user),
-              init.control$jitter)
-            lambda.inits <- as.double(pair$lambda)
-            w.inits <- pair$w[, ord, drop = FALSE]
-            storage.mode(w.inits) <- "double"
+          if (p.occ.re > 0) {
+            sigma.sq.psi.inits <- runif(p.occ.re, 0.5, 10)
+            beta.star.inits <- rnorm(n.occ.re, 0, sqrt(sigma.sq.psi.inits[beta.star.indx + 1]))
+            beta.star.inits <- rep(beta.star.inits, N)
           }
         }
 
@@ -1411,6 +1373,7 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
         out$rhat$beta <- rep(NA, p.occ * N)
         out$rhat$alpha <- rep(NA, p.det * N)
         out$rhat$theta <- rep(NA, ifelse(cov.model == 'matern', 2 * q, q))
+        out$rhat$lambda.lower.tri <- rep(NA, sum(lower.tri(matrix(0, N, q), diag = TRUE)))
         if (p.det.re > 0) {
           out$rhat$sigma.sq.p <- rep(NA, p.det.re)
         }
@@ -1549,10 +1512,6 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
       out$n.thin <- n.thin
       out$n.burn <- n.burn
       out$n.chains <- n.chains
-      out$initialization <- list(method = init.method, control = init.control,
-        seconds = init.result$seconds, fallback = init.result$fallback,
-        automatic = setdiff(names(inits), names(inits.user)),
-        inits = init.result$inits)
       if (p.det.re > 0) {
         out$pRE <- TRUE
       } else {
@@ -1679,62 +1638,6 @@ sfMsPGOcc <- function(occ.formula, det.formula, data, inits, priors,
         } else {
           z.long.indx.fit <- 0:(J.fit - 1)
 	  z.0.long.indx <- 1:J.0
-        }
-        # Refit the pilot on training observations only. User-supplied starts
-        # are subset to the training coordinates and random-effect levels.
-        if (init.method == "data") {
-          inits.fit <- inits.user
-          if ("w" %in% names(inits.fit)) {
-            inits.fit$w <- inits.fit$w[, ord, drop = FALSE][, -curr.set.small, drop = FALSE]
-          }
-          if ("z" %in% names(inits.fit)) {
-            inits.fit$z <- inits.fit$z[, long.ord, drop = FALSE][, -curr.set, drop = FALSE]
-          }
-          if ("beta.star" %in% names(inits.fit) && is.matrix(inits.fit$beta.star)) {
-            inits.fit$beta.star <- inits.fit$beta.star[, match(beta.level.indx.fit,
-              beta.level.indx), drop = FALSE]
-          }
-          if ("alpha.star" %in% names(inits.fit) && is.matrix(inits.fit$alpha.star)) {
-            inits.fit$alpha.star <- inits.fit$alpha.star[, match(alpha.level.indx.fit,
-              alpha.level.indx), drop = FALSE]
-          }
-          init.fit <- .factorDataInits(inits.fit, y.big.fit, X.fit, q,
-            X.re.fit, X.p.fit, X.p.re.fit,
-            det.index = if (binom) NULL else which(!is.na(c(y.big.fit[1, , ]))),
-            grid.index = grid.fit, ord = seq_len(J.w.fit), control = init.control)$inits
-          if ("beta" %in% names(init.fit)) {
-            beta.inits <- rep(as.double(init.fit$beta), length.out = N * p.occ)
-          }
-          if ("beta.comm" %in% names(init.fit)) {
-            beta.comm.inits <- rep(as.double(init.fit$beta.comm), length.out = p.occ)
-          }
-          if ("tau.sq.beta" %in% names(init.fit)) {
-            tau.sq.beta.inits <- rep(as.double(init.fit$tau.sq.beta), length.out = p.occ)
-          }
-          if ("lambda" %in% names(init.fit)) lambda.inits <- as.double(init.fit$lambda)
-          if ("sigma.sq.psi" %in% names(init.fit)) {
-            sigma.sq.psi.inits <- rep(as.double(init.fit$sigma.sq.psi), length.out = max(1L, p.occ.re))
-          }
-          if ("alpha" %in% names(init.fit)) {
-            alpha.inits <- rep(as.double(init.fit$alpha), length.out = N * p.det)
-          }
-          if ("alpha.comm" %in% names(init.fit)) {
-            alpha.comm.inits <- rep(as.double(init.fit$alpha.comm), length.out = p.det)
-          }
-          if ("tau.sq.alpha" %in% names(init.fit)) {
-            tau.sq.alpha.inits <- rep(as.double(init.fit$tau.sq.alpha), length.out = p.det)
-          }
-          if ("sigma.sq.p" %in% names(init.fit)) {
-            sigma.sq.p.inits <- rep(as.double(init.fit$sigma.sq.p), length.out = max(1L, p.det.re))
-          }
-          if ("w" %in% names(init.fit)) w.inits.fit <- init.fit$w
-          if ("beta.star" %in% names(init.fit)) {
-            beta.star.inits.fit <- as.double(t(matrix(init.fit$beta.star, N, n.occ.re.fit)))
-          }
-          if ("alpha.star" %in% names(init.fit)) {
-            alpha.star.inits.fit <- as.double(t(matrix(init.fit$alpha.star, N, n.det.re.fit)))
-          }
-          if ("z" %in% names(init.fit)) z.inits.fit <- init.fit$z
         }
         verbose.fit <- FALSE
         n.omp.threads.fit <- 1

@@ -105,6 +105,26 @@ test_that("new JSDM fits can continue and old factor targets require a refit", {
   }
 })
 
+test_that("shared-spatial sfJSDM fits can be continued with updateMCMC", {
+  for (cov.model in c("exponential", "matern")) {
+    case <- factor_model_case("sfJSDM", q = 1L, cov.model = cov.model)
+    case$args$shared.spatial <- TRUE
+    case$args$inits$lambda <- NULL
+    fit <- suppressMessages(fit_factor_case(case))
+    for (keep.orig in c(TRUE, FALSE)) {
+      continued <- updateMCMC(fit, n.samples = 80, n.batch = 4,
+                              keep.orig = keep.orig, verbose = FALSE)
+      expect_true(continued$shared.spatial, info = cov.model)
+      expect_true(all(continued$lambda.samples == 1), info = cov.model)
+      expect_identical(colnames(continued$theta.samples),
+                       colnames(fit$theta.samples))
+      expect_equal(continued$n.post, if (keep.orig) fit$n.post + 80 else 80)
+      expect_length(continued$rhat$theta, ncol(fit$theta.samples))
+      expect_null(continued$rhat$lambda.lower.tri)
+    }
+  }
+})
+
 test_that("spatial correlation families support estimated diagonal loadings", {
   for (cov.model in c("exponential", "spherical", "gaussian", "matern")) {
     case <- factor_model_case("sfMsPGOcc", cov.model = cov.model, n.chains = 1L)
@@ -190,6 +210,44 @@ test_that("cross-validation refits use positive diagonal factor models", {
     fit <- fit_factor_case(case)
     expect_true(all(is.finite(fit$k.fold.deviance)), info = model)
     expect_true(all(fit$lambda.samples[, c(1, 6)] > 0))
+  }
+})
+
+# Training folds must map visits to sites through the non-missing visits only.
+# The fold fits' native visit-to-site index must count K.fit visits per site.
+# A visit-level detection covariate prevents collapsing y to binomial counts,
+# which would bypass the visit index.
+test_that("sfMsPGOcc cross-validation handles unequal numbers of visits", {
+  case <- factor_model_case("sfMsPGOcc", n.chains = 1L)
+  case$args$data$y[, 1:10, 3] <- NA
+  case$args$data$y[, c(2, 13), 2] <- NA
+  effort <- matrix(seq(-1, 1, length.out = case$J * 3), case$J, 3)
+  case$args$data$det.covs <- list(effort = effort)
+  case$args$det.formula <- ~ effort
+  case$args$k.fold <- 2
+  case$args$k.fold.threads <- 1
+  f <- sfMsPGOcc
+  local <- new.env(parent = environment(f))
+  local$registerDoParallel <- function(...) foreach::registerDoSEQ()
+  calls <- list()
+  local$.Call <- function(...) {
+    x <- list(...)
+    if (identical(x[[1]], "sfMsPGOccNNGP")) calls[[length(calls) + 1L]] <<- x
+    do.call(base::.Call, x)
+  }
+  environment(f) <- local
+  fit <- do.call(f, case$args)
+  expect_length(fit$k.fold.deviance, case$N)
+  expect_true(all(is.finite(fit$k.fold.deviance)))
+  # One full fit, then one fit per fold. Positions: 4 X.p, 9 K, 32 z.long.indx.
+  expect_length(calls, 3L)
+  for (x in calls[-1]) {
+    K.fit <- x[[9]]
+    z.long.indx <- x[[32]]
+    expect_length(z.long.indx, nrow(x[[4]]))
+    expect_gt(length(z.long.indx), length(K.fit))
+    expect_false(anyNA(z.long.indx))
+    expect_equal(tabulate(z.long.indx + 1L, length(K.fit)), as.integer(K.fit))
   }
 })
 

@@ -24,20 +24,29 @@ test_that("all seven samplers use the requested loading variance", {
   }
 })
 
-test_that("SVC priors can differ and scalar priors recycle explicitly", {
-  for (model in c("svcMsPGOcc", "svcTMsPGOcc")) {
+# With every species out of range at every site (range.ind = 0, supported by
+# sfJSDM, svcMsPGOcc and svcTMsPGOcc), the loadings' full conditional is their
+# prior, so the draws are iid: diagonals half-normal, lower triangle normal.
+test_that("loading draws recover their priors, which can differ by SVC", {
+  for (model in c("svcMsPGOcc", "svcTMsPGOcc", "sfJSDM")) {
     case <- factor_model_case(model, n.samples = 6000L, n.chains = 1L)
     case$args$data$y[] <- 0
     case$args$data$range.ind <- matrix(0, case$N, case$J)
-    case$args$priors$lambda.var <- c(.25, 4)
+    lambda.var <- if (case$svc) c(.25, 4) else 4
+    case$args$priors$lambda.var <- lambda.var
     fit <- fit_factor_case(case)
     index <- factor_loading_indices(case$N, case$q, case$p.svc)
     for (k in seq_along(index$diagonal)) {
-      scale <- rep(c(.5, 2), each = case$q)[k]
+      scale <- rep(sqrt(lambda.var), each = case$q)[k]
       pit <- 2 * pnorm(fit$lambda.samples[, index$diagonal[k]] / scale) - 1
-      expect_lt(abs(mean(pit) - .5), 6 / sqrt(12 * length(pit)))
+      expect_lt(abs(mean(pit) - .5), 6 / sqrt(12 * length(pit)),
+                label = paste(model, "diagonal", k, "PIT error"))
     }
-    expect_equal(fit$lambda.var, c(.25, 4))
+    lower <- setdiff(index$free, index$diagonal)
+    var.lower <- rep(lambda.var, each = case$N * case$q)[lower]
+    ratio <- sweep(fit$lambda.samples[, lower, drop = FALSE]^2, 2, var.lower, "/")
+    expect_lt(abs(mean(ratio) - 1), .1, label = paste(model, "lower-triangle variance error"))
+    expect_equal(fit$lambda.var, lambda.var)
   }
 })
 

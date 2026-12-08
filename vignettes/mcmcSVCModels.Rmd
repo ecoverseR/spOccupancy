@@ -1,7 +1,7 @@
 ---
 title: "MCMC samplers for spatially-varying coefficient models in spOccupancy"
 author: "Jeffrey W. Doser"
-date: "2023 (last update: November 13, 2026)"
+date: "2023 (last update: December 8, 2026)"
 output: 
   bookdown::pdf_document2:
     toc: true
@@ -372,17 +372,19 @@ where $\textbf{w}_h(N(\bm{s}_j))$ is a stacked $mq \times 1$ vector of the $m$ r
 
 ### Update latent spatial factor loadings for each SVC ($\bm{\Lambda}_h$)
 
-For each SVC $h$, factor variances are fixed at one, loadings above the diagonal are zero, and diagonal loadings are estimated and positive. Set $q_i=\min\{i,q\}$ for every species $i=1,\ldots,N$. Let $\bm{A}_{i,h}$ be the design matrix formed from the first $q_i$ factors of SVC $h$, mapped to observation locations and multiplied by that species' SVC covariate. Include only observations within the species' range. Let $\bm{o}_{i,h}$ contain the fixed effects, random effects, temporal effects when present, and all other SVC contributions. In a Gaussian working parameterization the estimated loading row has update
+Recall that for each SVC $h$ we fix the factor variances at one and all elements above the diagonal of $\bm{\Lambda}_h$ at zero, and assign half-normal priors of scale $\sqrt{c_h}$ to the diagonal loadings and independent $N(0, c_h)$ priors to the entries strictly below the diagonal, where $c_h$ is set with `priors$lambda.var[h]` (default 1). For sampling, we use an unrestricted normal working prior for every estimated loading, including the diagonal. For each species $i=1,\ldots,N$, let $q_i=\min\{i,q\}$ and let $\tilde{\bm{\lambda}}_{i,h}$ contain the first $q_i$ entries of the $i^{\text{th}}$ row of $\bm{\Lambda}_h$. Define $\textbf{W}_{h, 1:q_i}$ as the first $q_i$ columns of $\textbf{W}_h$, the $J \times q$ matrix of latent spatial factors for the $h$th SVC, and let
+\begin{align}
+\bm{A}_{i,h} &= \bm{Z}^\ast_i\tilde{\bm{X}}_{h, J}\textbf{W}_{h, 1:q_i}, \\
+\bm{o}_{i,h} &= \bm{X}\bm{\beta}_i + \sum_{k \neq h}^{\tilde{H}}\tilde{\bm{X}}_{k, J}\textbf{W}_k\bm{\lambda}_{i, k},
+\end{align}
+where $\bm{o}_{i,h}$ contains all terms in the linear predictor for species $i$ other than the contribution of SVC $h$. With $\bm{\kappa}_i=\bm{z}_i-0.5\bm{1}_J$ and $\bm{S}_{i,\beta}$ the $J \times J$ diagonal matrix of $\pg$ auxiliary variables for species $i$, we sample $\tilde{\bm{\lambda}}_{i,h}$ from its full conditional $N_{q_i}(\bm{m}_{i,h},\bm{V}_{i,h})$, where
 
 \begin{align}
 \bm{V}_{i,h} &= (\bm{A}_{i,h}^\top\bm{S}_{i,\beta}\bm{A}_{i,h}+c_h^{-1}\bm{I}_{q_i})^{-1}, \\
-\bm{m}_{i,h} &= \bm{V}_{i,h}\bm{A}_{i,h}^\top(\bm{\kappa}_i-\bm{S}_{i,\beta}\bm{o}_{i,h}), \\
-\tilde{\bm{\lambda}}_{i,h} &\sim N_{q_i}(\bm{m}_{i,h},\bm{V}_{i,h}),
+\bm{m}_{i,h} &= \bm{V}_{i,h}\bm{A}_{i,h}^\top(\bm{\kappa}_i-\bm{S}_{i,\beta}\bm{o}_{i,h}).
 \end{align}
 
-where $\bm{\kappa}_i=\bm{z}_i-0.5\bm{1}$, $\bm{S}_{i,\beta}$ contains the PG weights, and $c_h=1$ by default. In both `svcMsPGOcc()` and `svcTMsPGOcc()`, `priors$lambda.var[h]` specifies $c_h$; a scalar applies to every SVC. Observations and design rows are stacked across seasons for multi-season models. Structurally disabled SVC rows remain zero.
-
-After updating all estimated rows for SVC $h$, set $s_{r,h}=\operatorname{sign}(\lambda_{r,h,r})$ and multiply both the entire loading column $r$ and every score for factor $r$ of SVC $h$ by $s_{r,h}$. This keeps all loading-factor products unchanged. Centered normal priors and the Gaussian row updates are equivariant under these sign transformations, so folding onto positive diagonals yields the posterior with half-normal diagonal priors of scale $\sqrt{c_h}$. Recompute the SVC contributions before proceeding to the next SVC. Factor scales and spatial covariance parameters are unchanged.
+After updating all loading rows for SVC $h$, we set $s_{r,h}=\operatorname{sign}(\lambda_{r,h,r})$ for each factor and jointly transform $\lambda_{i,h,r}\leftarrow s_{r,h}\lambda_{i,h,r}$ for every species and $\text{w}_{r,h}(\bm{s}_j)\leftarrow s_{r,h}\text{w}_{r,h}(\bm{s}_j)$ for every location. This transformation preserves every loading-factor product, the likelihood, and the centered Gaussian working priors. Every update in the Gibbs sampler is equivariant under these joint sign changes: because the NNGP priors for the factors are symmetric about zero, the full conditional for $\textbf{w}_h(\bm{s}_j)$ given the sign-changed loadings is the sign-changed version of the original full conditional, and all other updates depend on the loadings and factors only through the products $\textbf{W}_h\bm{\lambda}_{i, h}$. Folding the draws onto positive diagonals therefore yields a sampler whose stationary distribution is the posterior under the half-normal diagonal priors of scale $\sqrt{c_h}$. Following the sign transformation, we recompute the contribution of SVC $h$ to the linear predictor before proceeding to the next SVC.
 
 ### Update spatial range parameters ($\bm{\phi}$)
 
